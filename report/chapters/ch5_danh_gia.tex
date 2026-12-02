@@ -1,7 +1,68 @@
-% Phụ trách: Thành viên C (xem TASKS.md). Chỉ thành viên C sửa file này.
+% Mục 5.1-5.3 (giao thức) do A viết. Thành viên C điền 5.4-5.6 (kết quả), xem TASKS.md.
 \chapter{Đánh giá và so sánh}\label{ch:eval}
 
-% TODO(C): 5.1 Chỉ số: SNR, segSNR, ViSQOL (MOS-LQO), entropy chỉ số, perplexity (tham chiếu \cref{sec:metrics})
-% TODO(C): 5.2 Baseline cùng bitrate: PCM, mu-law (G.711), ADPCM, RVQ cổ điển (Chương 3)
-% TODO(C): 5.3 Bảng + hình: chất lượng theo bitrate cho mọi phương pháp
-% TODO(C): 5.4 Ablation: D, beta, xác suất quantizer dropout (dùng exp_train_steps.m làm khung)
+Chương này đặt ra một giao thức đo chung cho mọi phương pháp trong đề tài: codec neural (\cref{ch:codec}), RVQ cổ điển trên dạng sóng (\cref{ch:buocdau}) và các codec kinh điển. Mọi con số đều do cùng một hàm đo sinh ra, trên cùng tập kiểm thử, để các so sánh là công bằng.
+
+\section{Giao thức đo}\label{sec:eval-protocol}
+
+\begin{itemize}
+  \item \textbf{Tập kiểm thử:} các câu của những người nói \emph{không} có trong tập huấn luyện (LibriSpeech \texttt{test-clean}, hoặc phần người nói giữ lại của \texttt{dev-clean} như ở \cref{ch:buocdau}), 16\,kHz, đơn kênh. Không chuẩn hóa mức âm từng câu, để sai số được tính trên mức âm thật.
+  \item \textbf{Căn thời gian:} codec tích chập có độ trễ do đệm; tín hiệu tái tạo được căn với tín hiệu gốc bằng đỉnh tương quan chéo trước khi đo, và cắt về cùng độ dài.
+  \item \textbf{Chỉ số dạng sóng:} SNR (\cref{eq:snr}) và segSNR (\cref{eq:segsnr}, khung 20\,ms, giới hạn $[-10,35]$\,dB).
+  \item \textbf{Chỉ số cảm nhận:} ViSQOL chế độ tiếng nói~\cite{chinen2020visqol} (hàm \texttt{visqol} của Audio Toolbox), thang MOS-LQO 1--5. Vì codec neural tối ưu phổ và mel chứ không bám pha, ViSQOL là chỉ số chính ở bitrate thấp; SNR có thể thấp trong khi âm nghe vẫn tốt.
+  \item \textbf{Chỉ số bitrate và sổ mã:} bitrate danh định, entropy chỉ số $H_m$ (\cref{eq:codebook-entropy}), bitrate hiệu dụng (\cref{eq:effective-bitrate}) và perplexity (\cref{eq:perplexity}) của từng tầng.
+\end{itemize}
+Mỗi chỉ số báo cáo giá trị trung bình trên tập kiểm thử kèm độ lệch chuẩn giữa các câu.
+
+\section{Phương pháp so sánh}\label{sec:eval-baselines}
+
+Codec kinh điển không chạy được ở 0,5--4\,kbps, nên không thể so ``cùng bitrate'' theo nghĩa chặt. Thay vào đó, mọi phương pháp được đặt lên \emph{cùng một đồ thị chất lượng theo bitrate} (trục bitrate thang log), và so sánh bitrate cần để đạt một mức chất lượng cho trước. \Cref{tab:eval-baselines} liệt kê các điểm hoạt động.
+
+\begin{table}[h]
+\centering
+\caption{Các phương pháp so sánh và bitrate tại 16\,kHz.}\label{tab:eval-baselines}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{6.5cm}r@{}}
+\toprule
+Phương pháp & Nguyên lý & Bitrate (kbps) \\
+\midrule
+PCM tuyến tính & $b = 4,\dots,16$ bit/mẫu, lượng tử đều & $16b$: 64--256 \\
+$\mu$-law (G.711~\cite{itu1988g711}) & Nén--giãn logarit $\mu=255$, 8 bit/mẫu & 128 \\
+ADPCM (kiểu G.726~\cite{itu1990g726}) & Dự đoán thích nghi + lượng tử phần dư 2--5 bit & 32--80 \\
+G.722~\cite{itu1988g722} (tham chiếu) & ADPCM hai băng con, chuẩn thoại băng rộng & 48--64 \\
+RVQ dạng sóng (\cref{ch:buocdau}) & $D=8$, $K=256$, $n_q = 1..8$ tầng & 16--128 \\
+Codec MLP thu nhỏ (\cref{sec:exp-train}) & Khung 64 mẫu, $D=16$, $K=256$ & 2--16 \\
+Codec tích chập (\cref{ch:codec}) & 50 vector/s, $D=64$, $K=1024$ & 0,5--4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+PCM, $\mu$-law và ADPCM được cài lại trên MATLAB để cùng đi qua hàm đo; G.722 chỉ dùng làm mốc bitrate của chuẩn thoại băng rộng. ADPCM ở 16\,kHz tốn gấp đôi bitrate của G.726 ở 8\,kHz với cùng số bit/mẫu.
+
+\section{Thiết kế ablation}\label{sec:eval-ablation}
+
+Ablation dùng codec thu nhỏ (\texttt{exp\_train\_steps.m}) vì mỗi lần chạy chỉ mất vài chục phút, và chỉ đổi \emph{một} tham số mỗi lần so với cấu hình gốc của \cref{sec:exp-train}. \Cref{tab:eval-ablation} nêu câu hỏi mỗi thí nghiệm cần trả lời.
+
+\begin{table}[h]
+\centering
+\caption{Thí nghiệm ablation trên codec thu nhỏ (giá trị gốc in đậm).}\label{tab:eval-ablation}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{7.3cm}@{}}
+\toprule
+Tham số & Giá trị & Câu hỏi \\
+\midrule
+Chiều latent $D$ & 8, \textbf{16}, 32 & Trần autoencoder tăng nhưng RVQ phải lượng tử nhiều chiều hơn: $D$ nào cho SNR cao nhất ở 8 tầng? \\
+Hệ số $\beta$ & 0,1; \textbf{0,25}; 1 & Commitment mạnh làm encoder bám sổ mã nhưng có kéo trần chất lượng xuống không? \\
+Xác suất dropout $p$ & 0; 0,5; \textbf{1} & Có lặp lại đánh đổi bitrate thấp -- cao của \cref{fig:dac-dropout} không? \\
+Ngưỡng mã chết & 0; \textbf{0,05}; 0,5 & Ảnh hưởng tới perplexity và SNR; tắt hẳn thì sổ mã có sụp đổ không? \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---------------- Phần của thành viên C ----------------
+\section{Kết quả so sánh}\label{sec:eval-results}
+% TODO(C): đồ thị ViSQOL và SNR theo bitrate (thang log) cho mọi phương pháp ở Bảng 5.1 (results/eval_baselines.csv); bảng số
+
+\section{Kết quả ablation}\label{sec:eval-ablation-results}
+% TODO(C): results/ablation.csv; một hình cho mỗi tham số: SNR theo n_q và perplexity
+
+\section{Thảo luận}
+% TODO(C): bitrate cần để đạt cùng ViSQOL; tham số nào quan trọng nhất; chọn cấu hình cuối

@@ -26,10 +26,10 @@ Hạn nộp: **09/12/2026**. Nhóm 3 người. Điều phối và tích hợp: *
 
 | Việc | Hạn | Xong khi |
 |---|---|---|
-| B1. Script `src/codec/train_codec.m`: encoder Conv1D (kênh 32→64→128, stride 2-4-5-8 ⇒ 320 mẫu/vector), khối residual giãn (dilation 1,3,9), decoder đối xứng dùng `transposedConv1dLayer`. Giữ nguyên phần RVQ/STE/EMA/dropout/Adam của `exp_train_steps.m` | 04/12 | Chạy 50 iteration trên CPU với dữ liệu nhỏ không lỗi; in số tham số |
+| B1. Script `src/codec/train_codec.m`: cài **đúng kiến trúc Bảng 4.1 của báo cáo** (kênh 32→64→128→256→512, stride 2-4-5-8 ⇒ 320 mẫu/vector, latent D = 64, khối dư dilation 1,3,9, ELU), decoder đối xứng dùng `transposedConv1dLayer`. Đổi kiến trúc thì sửa `src/codec/arch_numbers.py` và Bảng 4.1 cho khớp. Giữ nguyên phần RVQ/STE/EMA/dropout/Adam của `exp_train_steps.m` | 04/12 | Chạy 50 iteration trên CPU với dữ liệu nhỏ không lỗi; số tham số in ra khớp `arch_numbers.py` (9 510 977) |
 | B2. Loss: L1 miền thời gian + mel đa thang (dùng `melSpectrogram`, Audio Toolbox) + β·commitment, theo Mục 2 "Hàm mất mát" | 04/12 | Mỗi thành phần loss được ghi riêng vào log |
 | B3. Huấn luyện trên máy chủ GPU (RTX 4060, xin A quyền truy cập), LibriSpeech `train-clean-100` hoặc `dev-clean`, lưu checkpoint | 06/12 | `results/codec_log.csv`, `results/codec_snr_nq.csv` (SNR test theo n_q = 1..8), checkpoint để C đánh giá |
-| B4. Viết `report/chapters/ch4_codec_day_du.tex` (khung TODO có sẵn) + slide trong `slides/parts/b_codec.py` | 07/12 | `build.ps1` và `build_slides.py` chạy không lỗi |
+| B4. Mục 4.1–4.2 (kiến trúc, cấu hình) đã viết sẵn. B điền Mục 4.3–4.5 (các `TODO(B)`) trong `ch4_codec_day_du.tex` + slide trong `slides/parts/b_codec.py` | 07/12 | `build.ps1` và `build_slides.py` chạy không lỗi |
 
 Lưu ý: bitrate = (16000/320) · n_q · log2(K). Với K = 1024 mỗi tầng là 0,5 kbps.
 
@@ -40,9 +40,9 @@ Lưu ý: bitrate = (16000/320) · n_q · log2(K). Với K = 1024 mỗi tầng l�
 | Việc | Hạn | Xong khi |
 |---|---|---|
 | C1. `src/eval/evaluate_codec.m`: nhận tín hiệu gốc + tái tạo, trả SNR, segSNR, ViSQOL (`visqol`, Audio Toolbox, chế độ speech), entropy chỉ số và perplexity | 04/12 | Unit test `src/eval/test_evaluate.m` chạy pass (tín hiệu giống hệt ⇒ SNR = Inf, thêm nhiễu biết trước ⇒ SNR đúng ±0,1 dB) |
-| C2. Baseline cùng bitrate trên cùng tập test: PCM, μ-law G.711, ADPCM, RVQ cổ điển (`src/baseline/rvq_*.m`) | 05/12 | `results/eval_baselines.csv` |
-| C3. Ablation trên `exp_train_steps.m` (đổi tham số qua `cfg`): D ∈ {8,16,32}, β ∈ {0,1; 0,25; 1}, p_dropout ∈ {0; 0,5; 1} | 06/12 | `results/ablation.csv` + hình |
-| C4. Đánh giá checkpoint của B bằng C1, viết `report/chapters/ch5_danh_gia.tex` + `slides/parts/c_eval.py` | 07/12 | Bảng tổng hợp mọi phương pháp theo bitrate |
+| C2. Baseline theo **giao thức Mục 5.1–5.2** (Bảng 5.1): PCM, μ-law G.711, ADPCM, RVQ cổ điển (`src/baseline/rvq_*.m`), cùng tập test, cùng hàm đo C1 | 05/12 | `results/eval_baselines.csv` |
+| C3. Ablation trên `exp_train_steps.m` (đổi tham số qua `cfg`): đúng Bảng 5.2: D ∈ {8,16,32}, β ∈ {0,1; 0,25; 1}, p_dropout ∈ {0; 0,5; 1}, ngưỡng mã chết ∈ {0; 0,05; 0,5}; mỗi lần chỉ đổi một tham số | 06/12 | `results/ablation.csv` + hình |
+| C4. Đánh giá checkpoint của B bằng C1. Mục 5.1–5.3 (giao thức, phương pháp so sánh, thiết kế ablation) đã viết sẵn; C điền Mục 5.4–5.6 (các `TODO(C)`) + `slides/parts/c_eval.py` | 07/12 | Bảng tổng hợp mọi phương pháp theo bitrate |
 
 ---
 

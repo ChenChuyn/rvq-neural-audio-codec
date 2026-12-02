@@ -1,4 +1,4 @@
-\chapter{Kết quả thực nghiệm bước đầu và kế hoạch}\label{ch:buocdau}
+\chapter{Kiểm chứng trên RVQ cổ điển và codec thu nhỏ}\label{ch:buocdau}
 
 Trước khi huấn luyện codec neural, chúng tôi cài đặt RVQ cổ điển trực tiếp trên MATLAB để kiểm chứng các tính chất lý thuyết ở \cref{ch:lythuyet}. Bộ công cụ gồm \texttt{rvq\_fit} (huấn luyện tham lam từng tầng bằng $k$-means++), \texttt{rvq\_encode}/\texttt{rvq\_decode} và một bộ kiểm thử đơn vị (\texttt{test\_rvq\_basic}, 3/3 ca đạt). Toàn bộ hình và số liệu trong chương này được sinh từ mã nguồn tự viết, chạy trên MATLAB R2025b.
 
@@ -291,45 +291,13 @@ AbS: SQNR ẩn giảm, SNR ra tăng~\cref{eq:abs} & $+0{,}35$ đến $+1{,}6$\,d
 
 \input{chapters/ch3_exp_train}
 
-\section{Từ RVQ dạng sóng đến codec neural}
+\section{Tóm tắt chương}
 
-RVQ trực tiếp trên dạng sóng cần 16\,kbps cho mỗi tầng vì phải mã hóa 2000 vector/s. Codec neural giải quyết điều này bằng encoder tích chập (\cref{fig:codec-arch}): giảm tốc độ khung 320 lần (16\,kHz $\to$ 50 khung/s) và học một không gian tiềm ẩn $D$ chiều mà ở đó RVQ hiệu quả hơn nhiều. Với $K = 1024$, mỗi tầng chỉ tốn 0,5\,kbps, thấp hơn 32 lần so với baseline. Cấu hình dự kiến:
+Các thí nghiệm trong chương này cho bốn kết luận dùng trực tiếp khi thiết kế codec đầy đủ ở \cref{ch:codec}:
+\begin{enumerate}
+  \item RVQ trên dạng sóng hoạt động đúng lý thuyết nhưng tốn 16\,kbps mỗi tầng vì phải mã hóa 2000 vector/s. Muốn xuống 0,5--4\,kbps phải giảm tốc độ khung, đó là vai trò của encoder tích chập (giảm 320 lần, còn 50 vector/s).
+  \item Độ lợi mỗi tầng RVQ nhỏ hơn 6\,dB và giảm dần, nên số tầng $M$ hợp lý chỉ khoảng 8; tăng thêm tầng tốn bit mà ít cải thiện.
+  \item Chất lượng đầu ra bị chặn trên bởi trần autoencoder: SNR khi bỏ lượng tử. Ở codec thu nhỏ, 8 tầng vẫn kém trần 3,5\,dB. Vì vậy cần báo cáo đồng thời trần này và SNR theo $n_q$.
+  \item Huấn luyện đầu--cuối chạy ổn định với STE, EMA và quantizer dropout, nhưng sổ mã có thể sụp đổ ở epoch đầu. Cơ chế hồi sinh mã chết là bắt buộc, và mức sử dụng sổ mã (perplexity) phải được theo dõi suốt quá trình huấn luyện.
+\end{enumerate}
 
-\begin{table}[h]
-\centering
-\caption{Cấu hình codec neural RVQ dự kiến cài đặt trên MATLAB.}\label{tab:plan-config}
-\begin{tabular}{@{}ll@{}}
-\toprule
-Thành phần & Cấu hình \\
-\midrule
-Encoder / Decoder & SEANet rút gọn, kênh $C=32 \to 512$, stride $2\cdot4\cdot5\cdot8 = 320$ \\
-Không gian tiềm ẩn & $D = 64$, 50 khung/s \\
-RVQ & $M = 8$, $K = 1024$, EMA $\gamma=0{,}99$, khởi tạo $k$-means, thay mã chết \\
-Huấn luyện & STE, quantizer dropout $n_q \sim \mathcal{U}\{1,\dots,8\}$, Adam \\
-Hàm mất mát & $L_1$ dạng sóng + STFT đa độ phân giải + mel đa thang + commitment ($\beta=0{,}25$) \\
-Bitrate & 0,5--4\,kbps (một mô hình cho mọi bitrate) \\
-Phần cứng & RTX 4060 8\,GB, MATLAB R2025b, Deep Learning Toolbox \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\section{Kế hoạch đến hạn nộp}
-
-\begin{table}[h]
-\centering
-\caption{Tiến độ thực hiện.}\label{tab:timeline}
-\begin{tabular}{@{}llll@{}}
-\toprule
-Thời gian & Công việc & Phụ trách & Trạng thái \\
-\midrule
-02/12 & Tổng quan tài liệu, cơ sở lý thuyết (Chương 1--2) & A & Hoàn thành \\
-02/12 & RVQ cổ điển trên MATLAB, thí nghiệm 2D và giọng nói & A & Hoàn thành \\
-02/12 & Huấn luyện đầu--cuối codec thu nhỏ, log từng bước (\cref{sec:exp-train}) & A & Hoàn thành \\
-03--06/12 & Codec tích chập đầy đủ, huấn luyện trên GPU (Chương 4) & B & Đang làm \\
-03--06/12 & Bộ đánh giá SNR/ViSQOL/entropy, baseline, ablation (Chương 5) & C & Đang làm \\
-06--07/12 & Đánh giá codec đầy đủ, so sánh baseline & B, C & Kế hoạch \\
-07--08/12 & Thử GAN (tùy chọn), hoàn thiện báo cáo và slide & A, B, C & Kế hoạch \\
-09/12 & Nộp báo cáo cuối & & \\
-\bottomrule
-\end{tabular}
-\end{table}

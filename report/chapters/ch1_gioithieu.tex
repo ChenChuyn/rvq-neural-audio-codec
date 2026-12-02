@@ -43,12 +43,24 @@ Xuất phát từ bối cảnh trên, đề tài \emph{``Mã hóa âm thanh bằ
     \item \textbf{Tiêu chí đánh giá:} Đánh giá khách quan bằng tỷ số tín hiệu trên nhiễu (SNR), SNR phân đoạn (segSNR), điểm chất lượng cảm nhận khách quan ViSQOL (MOS-LQO)~\cite{chinen2020visqol}, cùng các chỉ số đặc trưng của lượng tử hóa như entropy chỉ số sổ mã, bitrate thực tế sau mã hóa entropy và độ bối rối (perplexity).
 \end{itemize}
 
+\section{Đóng góp của đề tài}\label{sec:contrib}
+
+Đề tài không nhằm vượt chất lượng của SoundStream hay EnCodec, mà nhằm \emph{cài đặt đúng và giải thích được} từng khối của một codec RVQ. Các đóng góp cụ thể:
+\begin{enumerate}
+    \item \textbf{Hệ thống hóa lý thuyết} từ lượng tử hóa vô hướng, VQ, RVQ đến codec neural, kèm quy trình huấn luyện đầu--cuối viết thành 8 bước có công thức đầy đủ cho cả lan truyền xuôi và ngược (\cref{sec:train-steps}).
+    \item \textbf{Cài đặt RVQ cổ điển trên MATLAB và kiểm chứng lý thuyết} trên giọng nói thật: méo giảm đơn điệu theo số tầng nhưng lợi ích mỗi tầng giảm dần (\cref{ch:buocdau}).
+    \item \textbf{Phân tích SQNR theo số bit} cho PCM, VQ và RVQ trên cùng dữ liệu, cho thấy vì sao RVQ chỉ được dùng ở vùng bitrate thấp (\cref{sec:sqnr-bits}).
+    \item \textbf{Phân tích sai số RVQ lan qua decoder}: mô hình ma trận độ nhạy, công thức cộng SNR và hiện tượng làm mượt của decoder MMSE, được đối chiếu với số đo trên một codec thu nhỏ (\cref{sec:error-prop,sec:exp-decoder}).
+    \item \textbf{Quan sát quá trình huấn luyện đầu--cuối} ở mức từng iteration: kiểm tra STE bằng số, theo dõi hiện tượng sụp đổ và hồi sinh sổ mã (\cref{sec:exp-train}).
+    \item \textbf{Codec tích chập đầy đủ và đánh giá} theo bitrate, so với các codec kinh điển (\cref{ch:codec,ch:eval}).
+\end{enumerate}
+
 \section{Cấu trúc báo cáo}
 
-Phần còn lại của báo cáo được tổ chức thành các chương nối tiếp nhau một cách chặt chẽ:
 \begin{itemize}
-    \item \textbf{Chương~2 -- Cơ sở lý thuyết:} Trình bày có hệ thống nền tảng toán học của lượng tử hóa vô hướng và vector, thuật toán Lloyd/LBG/$k$-means, bài toán bùng nổ sổ mã, cấu trúc và mã giả RVQ, kiến trúc encoder--RVQ--decoder, các kỹ thuật huấn luyện RVQ trong mạng neural, hàm mất mát âm thanh, bảng so sánh các codec tiêu biểu (SoundStream, EnCodec, DAC) và hệ thống chỉ số đánh giá.
-    \item \textbf{Chương~3 -- Thiết kế và cài đặt hệ thống trên MATLAB:} Mô tả chi tiết kiến trúc mạng thực nghiệm, cấu trúc mô-đun cài đặt lớp RVQ tùy chỉnh trên MATLAB, quy trình tiền xử lý dữ liệu LibriSpeech và cấu hình huấn luyện.
-    \item \textbf{Chương~4 -- Thực nghiệm và đánh giá kết quả:} Trình bày kết quả mô phỏng RVQ trên dữ liệu 2D, kết quả nén--tái tạo giọng nói $16\text{ kHz}$ trên dải $0{,}5$--$4\text{ kbps}$, phân tích phổ, đồ thị méo--tốc độ và phân tích hiệu suất sử dụng sổ mã.
-    \item \textbf{Chương~5 -- Kết luận và hướng phát triển:} Tổng kết những kết quả đạt được, rút ra nhận xét về hạn chế của cài đặt hiện tại và đề xuất các hướng mở rộng như tích hợp huấn luyện GAN, mã hóa entropy và ứng dụng token RVQ.
+    \item \textbf{\Cref{ch:lythuyet} -- Cơ sở lý thuyết:} lượng tử hóa vô hướng và vector, Lloyd/LBG/$k$-means, RVQ, kiến trúc encoder--RVQ--decoder, các kỹ thuật huấn luyện RVQ, quy trình huấn luyện từng bước, lý thuyết lan truyền sai số qua decoder, hàm mất mát và chỉ số đánh giá.
+    \item \textbf{\Cref{ch:buocdau} -- Kiểm chứng trên RVQ cổ điển và codec thu nhỏ:} RVQ trên dạng sóng giọng nói, quan hệ SQNR--số bit, sai số RVQ qua decoder và quá trình huấn luyện đầu--cuối.
+    \item \textbf{\Cref{ch:codec} -- Codec neural tích chập:} thiết kế kiến trúc, cấu hình huấn luyện và kết quả huấn luyện trên máy chủ GPU.
+    \item \textbf{\Cref{ch:eval} -- Đánh giá và so sánh:} giao thức đánh giá, so sánh với PCM, $\mu$-law, ADPCM và ablation các tham số chính.
+    \item \textbf{\Cref{ch:ketluan} -- Kết luận:} tóm tắt kết quả, hạn chế và hướng phát triển.
 \end{itemize}

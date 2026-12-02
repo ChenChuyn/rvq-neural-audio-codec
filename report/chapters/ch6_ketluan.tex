@@ -1,0 +1,30 @@
+\chapter{Kết luận}\label{ch:ketluan}
+
+\section{Kết quả đạt được}
+
+Đề tài đã xây dựng codec âm thanh dùng lượng tử hóa vector dư theo từng lớp, từ lý thuyết tới thực nghiệm trên MATLAB:
+\begin{enumerate}
+  \item \textbf{Về lý thuyết}, báo cáo trình bày liền mạch từ lượng tử hóa vô hướng, VQ, RVQ đến codec neural, gồm quy trình huấn luyện đầu--cuối viết thành 8 bước với đủ công thức lan truyền xuôi, lan truyền ngược qua STE, Adam và cập nhật sổ mã EMA, cùng lý thuyết sai số lượng tử lan qua decoder.
+  \item \textbf{RVQ cổ điển} trên dạng sóng giọng nói tuân theo lý thuyết: SNR tăng từ 13,4 lên 34,8\,dB khi tăng từ 1 lên 8 tầng, nhưng độ lợi mỗi tầng giảm từ 5,8\,dB xuống 1,2\,dB. Cùng 1 bit/mẫu, VQ $D=8$ hơn PCM khoảng 27\,dB, nên lượng tử hóa vector có lợi nhất ở bitrate thấp.
+  \item \textbf{Sai số RVQ lan qua decoder} được mô hình hóa và đo trên codec thu nhỏ: 7/8 dự đoán lý thuyết khớp định lượng, trong đó decoder khuếch đại năng lượng sai số khoảng 6,1\,dB theo đúng công thức vết của ma trận độ nhạy.
+  \item \textbf{Huấn luyện đầu--cuối} codec thu nhỏ chạy ổn định: SNR tập kiểm thử ở 8 tầng (16\,kbps) đạt 12,2\,dB, kém trần không lượng tử 3,5\,dB; một mô hình phục vụ mọi số tầng nhờ quantizer dropout. Đẳng thức STE được kiểm tra bằng số (lệch $1{,}7\times10^{-7}$), và hiện tượng sụp đổ rồi hồi sinh sổ mã được quan sát trực tiếp.
+  % TODO(A): thêm kết quả codec tích chập (Ch. 4) và so sánh (Ch. 5) khi có số liệu từ máy chủ
+\end{enumerate}
+
+\section{Hạn chế}
+
+\begin{itemize}
+  \item Các kiểm chứng định lượng chi tiết (\cref{sec:exp-decoder,sec:exp-train}) thực hiện trên codec MLP xử lý từng khung độc lập, không có ngữ cảnh thời gian; SNR tuyệt đối vì thế thấp hơn codec thật.
+  \item Sổ mã của codec thu nhỏ chỉ dùng khoảng 50/256 từ mã mỗi tầng ở cuối huấn luyện, tức còn lãng phí dung lượng biểu diễn.
+  \item Huấn luyện đối kháng (GAN) mới dừng ở mức lý thuyết, nên chất lượng cảm nhận ở bitrate thấp nhất còn bị chặn bởi hiện tượng làm mượt của decoder MMSE.
+  \item Chưa mã hóa entropy chỉ số, dù entropy đo được chỉ bằng khoảng 72\,\% bitrate danh định.
+\end{itemize}
+
+\section{Hướng phát triển}
+
+\begin{itemize}
+  \item Thêm discriminator đa thang và feature matching loss để giảm làm mượt ở 0,5--1\,kbps.
+  \item Dùng mã chuẩn hóa $L_2$ chiều thấp kiểu DAC hoặc FSQ để tăng mức sử dụng sổ mã.
+  \item Mã hóa entropy chuỗi chỉ số RVQ (Huffman hoặc mô hình ngôn ngữ nhỏ) để giảm bitrate thực tế mà không tăng méo.
+  \item Chọn từ mã theo sai số đầu ra (phân tích bằng tổng hợp), vốn đã cho thêm 0,35--1,6\,dB (tùy số tầng) trên codec thu nhỏ.
+\end{itemize}

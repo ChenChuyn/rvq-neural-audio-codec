@@ -1,0 +1,7 @@
+\chapter*{Tóm tắt}
+\addcontentsline{toc}{chapter}{Tóm tắt}
+
+Codec âm thanh mạng neural như SoundStream, EnCodec và DAC nén giọng nói xuống vài kbps nhờ một encoder tích chập, một bộ lượng tử hóa vector dư (RVQ) nhiều tầng và một decoder, cùng được huấn luyện đầu--cuối. Báo cáo này trình bày lý thuyết và cài đặt trên MATLAB của từng thành phần đó. Phần lý thuyết đi từ lượng tử hóa vô hướng, lượng tử hóa vector và thuật toán $k$-means đến RVQ, kiến trúc codec, quy trình huấn luyện đầu--cuối viết thành 8 bước có đủ công thức (lan truyền xuôi, lan truyền ngược qua bộ ước lượng truyền thẳng, Adam, cập nhật sổ mã bằng trung bình trượt hàm mũ, quantizer dropout), và mô hình sai số lượng tử lan qua decoder. Phần thực nghiệm dùng LibriSpeech 16\,kHz. RVQ cổ điển trên dạng sóng đạt SNR từ 13,4 lên 34,8\,dB khi tăng từ 1 lên 8 tầng, với độ lợi mỗi tầng giảm dần. Trên một codec MLP thu nhỏ, 7/8 dự đoán lý thuyết về sai số qua decoder khớp với số đo, và huấn luyện đầu--cuối đạt SNR 12,2\,dB ở 16\,kbps trên người nói chưa gặp, đồng thời cho thấy trực tiếp hiện tượng sụp đổ và hồi sinh sổ mã. Một codec tích chập 9,5 triệu tham số, 0,5--4\,kbps, được thiết kế và huấn luyện trên máy chủ GPU, và đánh giá theo một giao thức chung với PCM, $\mu$-law và ADPCM.
+% TODO(A): cập nhật câu cuối bằng số liệu codec tích chập (Ch. 4-5)
+
+\textbf{Từ khóa:} codec âm thanh neural, lượng tử hóa vector dư, RVQ, nén giọng nói, bộ ước lượng truyền thẳng, MATLAB.
