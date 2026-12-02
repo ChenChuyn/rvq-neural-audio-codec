@@ -1,0 +1,78 @@
+% Báo cáo bài tập lớn: Mã hóa âm thanh bằng mạng neural sử dụng RVQ
+% Biên dịch bằng pdfLaTeX (mặc định của Overleaf)
+\documentclass[fontsize=13pt,paper=a4,oneside,listof=totoc,bibliography=totoc]{scrreprt}
+\usepackage[T5]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{tgtermes} % tương đương Times New Roman
+\usepackage[vietnamese]{babel}
+\usepackage[left=3cm,right=2cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage{setspace}\onehalfspacing
+\usepackage{amsmath,mathtools}
+\usepackage[varg]{newtxmath} % font toán khớp Times, co giãn mọi cỡ chữ
+\usepackage{bm}
+\usepackage{graphicx,booktabs,multirow,array,caption,subcaption}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\usepackage{xcolor}
+\definecolor{hustred}{HTML}{C8102E}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,fit,decorations.pathreplacing,shapes}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+\usepackage[nameinlink,capitalise]{cleveref}
+\newcommand{\crefpairconjunction}{ và }
+\newcommand{\crefmiddleconjunction}{, }
+\newcommand{\creflastconjunction}{ và }
+\newcommand{\crefrangeconjunction}{--}
+\crefname{figure}{Hình}{Hình}\Crefname{figure}{Hình}{Hình}
+\crefname{table}{Bảng}{Bảng}\Crefname{table}{Bảng}{Bảng}
+\crefname{equation}{}{}\Crefname{equation}{}{}
+\creflabelformat{equation}{(#2#1#3)}
+\crefname{chapter}{Chương}{Chương}\Crefname{chapter}{Chương}{Chương}
+\crefname{section}{Mục}{Mục}\Crefname{section}{Mục}{Mục}
+\crefname{algocf}{Thuật toán}{Thuật toán}\Crefname{algocf}{Thuật toán}{Thuật toán}
+\SetAlgorithmName{Thuật toán}{thuật toán}{Danh sách thuật toán}
+\SetKwInput{KwIn}{Vào}\SetKwInput{KwOut}{Ra}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\newcommand{\sg}{\operatorname{sg}}
+\setkomafont{disposition}{\rmfamily\bfseries}
+\renewcommand*{\chapterformat}{\MakeUppercase{\chaptername}~\thechapter.\enskip}
+\RedeclareSectionCommand[beforeskip=0pt,afterskip=18pt]{chapter}
+
+\begin{document}
+% ---------------- Trang bìa ----------------
+\begin{titlepage}
+\begin{tikzpicture}[remember picture,overlay]
+  \draw[hustred, line width=2pt] ([xshift=2cm,yshift=-1.5cm]current page.north west) rectangle ([xshift=-1.5cm,yshift=1.5cm]current page.south east);
+\end{tikzpicture}
+\centering
+{\large\bfseries ĐẠI HỌC BÁCH KHOA HÀ NỘI}\\[2pt]
+{\large\bfseries TRƯỜNG ĐIỆN -- ĐIỆN TỬ}\\[1.2cm]
+\includegraphics[height=3.6cm]{figures/hust_logo_mark.png}\\[1.2cm]
+{\Large\bfseries BÁO CÁO BÀI TẬP LỚN}\\[4pt]
+{\large Học phần: [Tên học phần] -- Mã HP: [...]}\\[1.2cm]
+{\Large\bfseries\color{hustred} MÃ HÓA ÂM THANH BẰNG MẠNG NEURAL\\[6pt] SỬ DỤNG LƯỢNG TỬ HÓA VECTOR DƯ (RVQ)}\\[1.5cm]
+\begin{tabular}{ll}
+Giảng viên hướng dẫn: & [Họ tên giảng viên]\\[4pt]
+Sinh viên thực hiện: & [Họ tên] -- [MSSV]\\
+ & [Họ tên] -- [MSSV]\\
+\end{tabular}
+\vfill
+{\large Hà Nội, tháng 12 năm 2026}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\listoffigures
+\listoftables
+\clearpage
+\pagenumbering{arabic}
+
+\input{chapters/ch1_gioithieu}
+\input{chapters/ch2_lythuyet}
+\input{chapters/ch3_ketqua_buocdau}
+\input{chapters/ch4_codec_day_du}
+\input{chapters/ch5_danh_gia}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs,refs_extra}
+\end{document}

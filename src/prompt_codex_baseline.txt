@@ -1,0 +1,35 @@
+Write MATLAB R2025b code (Statistics and Machine Learning, Signal Processing, Audio Toolboxes are available) for a classical Residual Vector Quantization (RVQ) baseline. Project root: D:\HTVT. Write ONLY files under src/baseline/. Identifiers in English, comments in Vietnamese (short, explain the "why"). No toolbox beyond those listed. Code must be deterministic (rng(0)).
+
+Files to create:
+
+1. src/baseline/rvq_fit.m
+   function model = rvq_fit(X, K, M, opts)
+   X: N-by-D training vectors. Train M codebooks of size K greedily: stage m runs k-means (built-in kmeans, 'Start','plus', 'MaxIter',opts.maxIter (default 100), 'Replicates',1, 'OnlinePhase','off') on the current residual, then residual = residual - assigned centroid. Return model.codebooks (1-by-M cell of K-by-D), model.K, model.M, model.stageMSE (1-by-M training MSE after each stage), model.usage (K-by-M counts). If N is huge, subsample opts.maxTrain (default 200000) rows per stage for kmeans fitting but compute residuals on all rows.
+
+2. src/baseline/rvq_encode.m   function idx = rvq_encode(model, X, nq)   -> N-by-nq uint16 indices (nearest neighbour per stage on residual, use pdist2 or the ||a||^2-2ab+||b||^2 trick in chunks of 50000 rows to bound memory). nq defaults to model.M.
+3. src/baseline/rvq_decode.m   function Xhat = rvq_decode(model, idx)   -> sum of selected codewords over the stages present in idx.
+
+4. src/baseline/demo_rvq_2d.m  (script)
+   Toy 2D illustration for the report: 4000 points from a mixture of 3 anisotropic Gaussians. Fit RVQ with K=4, M=3. Produce ONE figure with 4 tiles (tiledlayout 1x4): (a) data + stage-1 codewords with Voronoi regions (use voronoi or a dense grid coloured by nearest codeword), (b) stage-1 residuals + stage-2 codewords, (c) stage-2 residuals + stage-3 codewords, (d) original vs reconstruction after 3 stages with MSE per stage in the title. Axis labels, equal axes, readable fonts (FontSize 9), Vietnamese titles like '(a) Tầng 1: dữ liệu và từ mã'. Save with exportgraphics to results/figures/rvq_2d_stages.pdf (ContentType 'vector') and .png (Resolution 200). Figure size about 18x5 cm. Also save a single-panel Voronoi figure of plain VQ with K=8 on the same data to results/figures/vq_voronoi_2d.pdf/.png.
+
+5. src/baseline/load_librispeech_frames.m
+   function [X, files] = load_librispeech_frames(rootDir, speakerIds, maxFiles, frameLen)
+   Recursively find *.flac under rootDir/LibriSpeech/dev-clean/<speaker>/..., keep only listed speakers (numeric folder names; empty = all), take at most maxFiles files (sorted, deterministic). audioread, check fs==16000 (error otherwise), mono, peak-normalise each file to 0.9 is NOT allowed (keep original level); trim to a multiple of frameLen, reshape into non-overlapping frames -> rows of X (frameLen columns). Return list of files used.
+
+6. src/baseline/baseline_rvq_audio.m  (script) — main experiment
+   - dataRoot = fullfile(projectRoot,'data','librispeech'); projectRoot derived from this file's location (two levels up).
+   - Speaker split: list all speaker folders, sort, first 80% for training, rest for test. Train on up to 400 files, test on up to 40 files.
+   - Time-domain frame VQ: frameLen D = 8 samples (0.5 ms at 16 kHz). K = 256 (8 bits), M = 1..8 stages.
+     Bitrate per stage = 16000/D * log2(K) bits/s = 16 kbps per stage -> 16..128 kbps. (This is a didactic waveform-VQ baseline to illustrate RVQ distortion-rate behaviour, not the neural codec.)
+   - For nq = 1..M: encode/decode the TEST frames, rebuild waveform per file, compute SNR (dB) over all test audio, mean segmental SNR (20 ms segments, clip each to [-10, 35] dB, skip silent segments with energy < 1e-8), and empirical entropy of the indices per stage (bits) -> "entropy-coded bitrate".
+   - Plain VQ comparison at equal bits per frame: single-stage VQ with K = 2^b for b = 2,4,6,8,10 (kmeans on a 100000-row subsample, MaxIter 50) vs RVQ with stages of K=4 (2 bits each) using b/2 stages. Record test SNR, and also record codebook search cost (number of distance computations per frame: 2^b for VQ, (b/2)*4 for RVQ).
+   - visqol: compute ViSQOL MOS-LQO in 'speech' mode (Audio Toolbox function visqol, Mode 'speech') for the first 5 test files at nq = 1, 2, 4, 8 only; wrap in try/catch and store NaN if it fails.
+   - Save: results/baseline_rvq.mat (all numbers), CSV files for PGFPlots in results/: rvq_rate_distortion.csv (columns: nq, kbps, snr_db, segsnr_db, entropy_kbps, visqol), vq_vs_rvq.csv (columns: bits, vq_snr_db, rvq_snr_db, vq_cost, rvq_cost), rvq_stage_mse.csv (stage, train_mse, train_mse_db).
+   - Save audio examples for the first test file to results/audio/: orig.wav, rvq_nq1.wav, rvq_nq2.wav, rvq_nq4.wav, rvq_nq8.wav (audiowrite, 16 kHz, clip to [-1,1]).
+   - Save MATLAB figures (exportgraphics, pdf vector + png 200 dpi) to results/figures/: rvq_rate_distortion (SNR & segSNR vs kbps, markers, grid, Vietnamese axis labels 'Tốc độ bit (kbps)', 'SNR (dB)'), vq_vs_rvq (SNR vs bits/frame, two lines), rvq_waveform_example (a 30 ms excerpt: original vs nq=1,2,8 reconstructions, stacked).
+   - Print a compact summary table to the command window.
+   - Must run end-to-end in under ~15 minutes on a laptop CPU. Use single precision where it helps.
+
+7. src/baseline/test_rvq_basic.m — a small function-based test (matlab.unittest, functiontests) checking: (a) decode(encode(X)) error decreases monotonically (non-increasing) as nq grows on random data; (b) with K >= number of distinct points and M=1, reconstruction is exact for a tiny dataset; (c) idx size and class are correct.
+
+Do not run MATLAB (you cannot); write careful, correct code. Avoid functions that do not exist in R2025b. When done, list the files and any assumption.

@@ -1,0 +1,96 @@
+% Biên dịch riêng toàn bộ hình TikZ/PGFPlots (mỗi hình một trang), sau đó tách trang thành figures/out/*.pdf
+\documentclass[tikz,border=3pt]{standalone}
+\usepackage[T5]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{tgtermes}
+\usepackage{amsmath,mathtools}
+\usepackage[varg]{newtxmath}
+\usepackage{bm,xcolor}
+\usepackage[vietnamese]{babel}
+\definecolor{hustred}{HTML}{C8102E}
+\usetikzlibrary{positioning,arrows.meta,calc,fit,decorations.pathreplacing,shapes}
+\usepackage{pgfplots}\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{groupplots}
+\newcommand{\sg}{\operatorname{sg}}
+\begin{document}
+% 1
+\input{figures/src/fig_rvq_block.tex}
+% 2
+\input{figures/src/fig_codec_arch.tex}
+% 3
+\input{figures/src/fig_ste.tex}
+% 4: đường cong méo-tốc độ
+\begin{tikzpicture}
+\begin{axis}[width=10cm, height=6cm, xlabel={Tốc độ bit (kbps)}, ylabel={dB}, grid=major,
+  legend pos=south east, legend style={font=\footnotesize}, xtick={16,32,...,128}]
+  \addplot[mark=*, thick, hustred, mark options={fill=hustred}] table[x=kbps, y=snr_db, col sep=comma] {data/rvq_rate_distortion.csv};
+  \addlegendentry{SNR}
+  \addplot[mark=square*, thick, blue!70!black, mark options={fill=blue!70!black}] table[x=kbps, y=segsnr_db, col sep=comma] {data/rvq_rate_distortion.csv};
+  \addlegendentry{segSNR}
+\end{axis}
+\end{tikzpicture}
+% 5: VQ vs RVQ
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.8cm}, width=7.5cm, height=5.5cm,
+  xlabel={Số bit/vector}, grid=major, xtick={2,4,6,8,10}, legend style={font=\footnotesize}, legend pos=north west]
+\nextgroupplot[ylabel={SNR (dB)}]
+  \addplot[mark=*, thick, hustred, mark options={fill=hustred}] table[x=bits, y=vq_snr_db, col sep=comma] {data/vq_vs_rvq.csv};
+  \addlegendentry{VQ đơn tầng}
+  \addplot[mark=square*, thick, blue!70!black, mark options={fill=blue!70!black}] table[x=bits, y=rvq_snr_db, col sep=comma] {data/vq_vs_rvq.csv};
+  \addlegendentry{RVQ ($K=4$/tầng)}
+\nextgroupplot[ylabel={Số phép tính khoảng cách}, ymode=log, log basis y=2]
+  \addplot[mark=*, thick, hustred, mark options={fill=hustred}] table[x=bits, y=vq_cost, col sep=comma] {data/vq_vs_rvq.csv};
+  \addlegendentry{VQ: $2^B$}
+  \addplot[mark=square*, thick, blue!70!black, mark options={fill=blue!70!black}] table[x=bits, y=rvq_cost, col sep=comma] {data/vq_vs_rvq.csv};
+  \addlegendentry{RVQ: $2B$}
+\end{groupplot}
+\end{tikzpicture}
+% 6: SQNR theo số bit/mẫu (PCM, VQ, RVQ)
+\begin{tikzpicture}
+\begin{axis}[width=13cm, height=8.5cm, xlabel={Số bit trên mẫu $R$ (bit/mẫu)}, ylabel={SQNR (dB)},
+  grid=major, xmin=0, xmax=8.3, ymin=-16, ymax=37, xtick={0,1,...,8},
+  legend columns=2, legend style={font=\footnotesize, at={(0.5,-0.16)}, anchor=north, cells={anchor=west}, column sep=6pt}]
+  \addplot[thick, black, mark=*, mark options={fill=black}] table[x=R, y=sqnr, col sep=comma] {data/sqnr_pcm.csv};
+  \addlegendentry{PCM đều (đo)}
+  \addplot[thick, black, dashed] table[x=R, y=theory, col sep=comma] {data/sqnr_pcm.csv};
+  \addlegendentry{PCM lý thuyết $6{,}02R+4{,}77-20\log_{10}(A/\sigma)$}
+  \addplot[thick, orange!80!black, mark=triangle*, mark options={fill=orange!80!black}] table[x=R, y=sqnr, col sep=comma] {data/sqnr_vq_D2.csv};
+  \addlegendentry{VQ đơn tầng, $D=2$}
+  \addplot[thick, teal, mark=diamond*, mark options={fill=teal}] table[x=R, y=sqnr, col sep=comma] {data/sqnr_vq_D4.csv};
+  \addlegendentry{VQ đơn tầng, $D=4$}
+  \addplot[thick, violet, mark=pentagon*, mark options={fill=violet}] table[x=R, y=sqnr, col sep=comma] {data/sqnr_vq_D8.csv};
+  \addlegendentry{VQ đơn tầng, $D=8$}
+  \addplot[thick, blue!70!black, mark=square*, mark options={fill=blue!70!black}] table[x=R, y=sqnr, col sep=comma] {data/sqnr_rvq_D4_K16.csv};
+  \addlegendentry{RVQ $D=4,K=16$ (1 bit/mẫu/tầng)}
+  \addplot[thick, hustred, mark=*, mark options={fill=hustred}] table[x=R, y=sqnr, col sep=comma] {data/sqnr_rvq_D8_K256.csv};
+  \addlegendentry{RVQ $D=8,K=256$ (1 bit/mẫu/tầng)}
+  \addplot[thick, hustred!60, mark=o] table[x=R, y=sqnr, col sep=comma] {data/sqnr_rvq_D16_K256.csv};
+  \addlegendentry{RVQ $D=16,K=256$ (0,5 bit/mẫu/tầng)}
+\end{axis}
+\end{tikzpicture}
+% 7: độ lợi SQNR của từng tầng RVQ so với lý tưởng
+\begin{tikzpicture}
+\begin{axis}[width=10cm, height=6cm, xlabel={Tầng thứ $m$}, ylabel={$\Delta\mathrm{SQNR}_m$ (dB)},
+  grid=major, xmin=1.7, xmax=8.3, ymin=0, ymax=7, xtick={2,...,8},
+  legend style={font=\footnotesize, at={(0.98,0.98)}, anchor=north east, cells={anchor=west}}]
+  \addplot[thick, black, dashed, domain=1.7:8.3] {6.02};
+  \addlegendentry{Lý tưởng 1 bit/mẫu: 6,02 dB}
+  \addplot[thick, black, dotted, domain=1.7:8.3] {3.01};
+  \addlegendentry{Lý tưởng 0,5 bit/mẫu: 3,01 dB}
+  \addplot[thick, blue!70!black, mark=square*, mark options={fill=blue!70!black}, skip coords between index={0}{1}] table[x=M, y=gain, col sep=comma] {data/sqnr_rvq_D4_K16.csv};
+  \addlegendentry{$D=4,K=16$}
+  \addplot[thick, hustred, mark=*, mark options={fill=hustred}, skip coords between index={0}{1}] table[x=M, y=gain, col sep=comma] {data/sqnr_rvq_D8_K256.csv};
+  \addlegendentry{$D=8,K=256$}
+  \addplot[thick, hustred!60, mark=o, skip coords between index={0}{1}] table[x=M, y=gain, col sep=comma] {data/sqnr_rvq_D16_K256.csv};
+  \addlegendentry{$D=16,K=256$}
+\end{axis}
+\end{tikzpicture}
+% 8
+\input{figures/src/fig_dilation.tex}
+% 9
+\input{figures/src/fig_downsample.tex}
+% 10
+\input{figures/src/fig_error_prop.tex}
+% 11
+\input{figures/src/fig_train_loop.tex}
+\end{document}

@@ -1,0 +1,17 @@
+% Trường tiếp nhận của 3 tích chập giãn (dilation 1, 3, 9), kernel 3 cho dễ nhìn. Vẽ mới bằng TikZ.
+\begin{tikzpicture}[x=0.42cm, y=1.25cm, >=Stealth, font=\small,
+  d/.style={circle, fill=gray!35, inner sep=1.3pt},
+  a/.style={circle, fill=hustred, inner sep=1.7pt}]
+  % 4 hàng: đầu vào và 3 lớp
+  \foreach \row/\lab in {0/{Đầu vào $x[n]$}, 1/{Lớp 1: dilation 1}, 2/{Lớp 2: dilation 3}, 3/{Lớp 3: dilation 9}}{
+    \foreach \i in {0,...,30} \node[d] (n\row-\i) at (\i,\row) {};
+    \node[anchor=east, font=\footnotesize] at (-0.8,\row) {\lab};
+  }
+  % tô các nút ảnh hưởng tới đầu ra tại vị trí 15 (kernel 3)
+  \node[a] at (15,3) {};
+  \foreach \i in {6,15,24}{ \node[a] at (\i,2) {}; \draw[hustred, thick] (15,3) -- (\i,2); }
+  \foreach \c in {6,15,24}{ \foreach \o in {-3,0,3}{ \pgfmathtruncatemacro{\j}{\c+\o} \node[a] at (\j,1) {}; \draw[hustred!70] (\c,2) -- (\j,1);} }
+  \foreach \c in {3,6,9,12,15,18,21,24,27}{ \foreach \o in {-1,0,1}{ \pgfmathtruncatemacro{\j}{\c+\o} \node[a] at (\j,0) {}; \draw[hustred!45] (\c,1) -- (\j,0);} }
+  \draw[decorate, decoration={brace, mirror, amplitude=5pt}] (2,-0.35) -- node[below=6pt]{trường tiếp nhận $1 + 2(1+3+9) = 27$ mẫu} (28,-0.35);
+  \node[anchor=west, font=\footnotesize, align=left] at (31.2,1.5) {Mỗi lớp chỉ 3 trọng số/kênh\\nhưng tầm nhìn tăng\\theo cấp số nhân};
+\end{tikzpicture}

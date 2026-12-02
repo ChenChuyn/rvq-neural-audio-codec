@@ -1,0 +1,54 @@
+\chapter{Giới thiệu}\label{ch:gioithieu}
+
+\section{Bối cảnh bài toán nén âm thanh}
+
+Nén âm thanh (audio compression) là bài toán nền tảng của kỹ thuật viễn thông, phát thanh số, lưu trữ đa phương tiện và truyền thông thời gian thực. Một tín hiệu giọng nói chuẩn băng rộng (wideband) lấy mẫu ở tần số $f_s = 16\text{ kHz}$ với độ phân giải $16\text{ bit/mẫu}$ theo phương pháp điều chế xung mã tuyến tính (Pulse Code Modulation -- PCM) đòi hỏi tốc độ bit (bitrate) lên tới $256\text{ kbps}$; với âm thanh chất lượng CD stereo ($44{,}1\text{ kHz}$, $16\text{ bit}$), tốc độ bit thô đạt $1411{,}2\text{ kbps}$. Do băng thông truyền dẫn và dung lượng lưu trữ luôn hữu hạn, các bộ mã hóa--giải mã âm thanh (audio codec) ra đời nhằm giảm mạnh số bit biểu diễn trong khi vẫn duy trì độ trung thực cảm nhận (perceptual fidelity) ở mức chấp nhận được.
+
+Trong nhiều thập kỷ, các codec âm thanh truyền thống được thiết kế thủ công dựa trên lý thuyết xử lý tín hiệu số, mô hình phát âm và tâm lý học âm thanh (psychoacoustics). Các phương pháp kinh điển có thể chia thành ba nhánh chính:
+\begin{itemize}
+    \item \textbf{Mã hóa dạng sóng (waveform coding):} Điển hình là PCM phi tuyến ($\mu$-law, A-law) và điều chế xung mã vi sai thích nghi (Adaptive Differential PCM -- ADPCM), khai thác tương quan ngắn hạn giữa các mẫu liên tiếp để giảm tốc độ bit xuống khoảng $32$--$64\text{ kbps}$ cho giọng nói băng hẹp nhưng khó mở rộng xuống tốc độ rất thấp.
+    \item \textbf{Mã hóa biến đổi cảm nhận (perceptual transform coding):} Đại diện tiêu biểu như MP3 (MPEG-1 Audio Layer III) và AAC, chuyển tín hiệu sang miền tần số (qua biến đổi cosin rời rạc cải tiến -- MDCT) rồi phân bổ bit dựa trên hiệu ứng che lấp thính giác (auditory masking). Các codec này đạt chất lượng rất cao ở tốc độ $64$--$192\text{ kbps}$ nhưng suy giảm rõ rệt khi bitrate hạ thấp do mất chi tiết phổ và xuất hiện nhiễu tiền vang (pre-echo) hoặc nhiễu kim loại.
+    \item \textbf{Mã hóa tham số và lai ghép (parametric and hybrid coding):} Các bộ mã hóa giọng nói như CELP hay chuẩn hiện đại \textbf{Opus}~\cite{valin2012opus} kết hợp bộ mã hóa dự báo tuyến tính SILK (cho giọng nói ở tốc độ thấp) với bộ mã hóa miền tần số CELT (cho âm thanh băng rộng và âm nhạc). Opus hoạt động rất hiệu quả trên dải $6$--$510\text{ kbps}$ và được xem là chuẩn mực của codec truyền thống.
+\end{itemize}
+
+Tuy nhiên, các codec truyền thống bộc lộ hạn chế rõ rệt ở vùng \emph{bitrate rất thấp} (dưới $6\text{ kbps}$, đặc biệt từ $0{,}5$ đến $3\text{ kbps}$). Khi ngân sách bit quá eo hẹp, các giả định tuyến tính và mô hình nguồn--bộ lọc (source--filter) thiết kế thủ công không còn đủ linh hoạt để bảo toàn đồng thời độ rõ nội dung lời nói, âm sắc người nói và tính tự nhiên của tín hiệu; âm thanh tái tạo thường bị nghẹt, méo pha hoặc mang âm hưởng cơ khí đặc trưng. Bên cạnh đó, quy trình thiết kế thủ công phức tạp khiến việc tối ưu đồng thời theo tiêu chí cảm nhận và thích nghi với các miền dữ liệu mới trở nên tốn kém.
+
+\section{Sự phát triển của codec âm thanh mạng neural và biểu diễn rời rạc}
+
+Sự phát triển mạnh mẽ của học sâu (deep learning) đã mở ra hướng tiếp cận hoàn toàn mới: \textbf{codec âm thanh mạng neural đầu--cuối} (end-to-end neural audio codec). Thay vì dựa vào bộ lọc và mô hình che lấp thiết kế bằng tay, hệ thống sử dụng mạng nơ-ron tích chập để tự động học cả phép biến đổi phân tích (encoder) lẫn phép tổng hợp dạng sóng (decoder) trực tiếp từ dữ liệu âm thanh lớn. Điểm mấu chốt biến một mạng tự mã hóa (autoencoder) thành bộ nén thực thụ là cơ chế rời rạc hóa không gian tiềm ẩn, khởi nguồn từ mô hình \textbf{VQ-VAE} (Vector-Quantized Variational Autoencoder)~\cite{vandenoord2017vqvae} và mở rộng phân cấp \textbf{VQ-VAE-2}~\cite{razavi2019vqvae2}.
+
+Một bước ngoặt mang tính quyết định là việc tích hợp \textbf{lượng tử hóa vector dư} (Residual Vector Quantization -- RVQ), vốn có tiền thân từ lượng tử hóa vector đa tầng trong mã hóa tiếng nói~\cite{juang1982multiple,gersho1992vector}, vào nút thắt tiềm ẩn của mạng tích chập dạng sóng kế thừa kiến trúc SEANet~\cite{tagliasacchi2020seanet}. Các cột mốc tiêu biểu bao gồm:
+\begin{itemize}
+    \item \textbf{SoundStream}~\cite{zeghidour2021soundstream} chứng minh một mô hình duy nhất dùng RVQ kết hợp huấn luyện đối kháng (GAN) và kỹ thuật \emph{quantizer dropout} có thể đạt chất lượng cảm nhận vượt trội so với Opus ở tốc độ $3\text{ kbps}$ và hoạt động co giãn từ $3$ đến $18\text{ kbps}$.
+    \item \textbf{EnCodec}~\cite{defossez2022encodec} mở rộng khung thiết kế này sang xử lý thời gian thực đa băng thông ($1{,}5$--$24\text{ kbps}$), bổ sung khối LSTM, bộ phân biệt đa thang MS-STFT và mô hình ngôn ngữ nén entropy cho chuỗi chỉ số RVQ.
+    \item \textbf{DAC} (Descript Audio Codec)~\cite{kumar2023dac} giải quyết hiệu quả bài toán sụp đổ sổ mã (codebook collapse) bằng mã phân rã chiều thấp kết hợp chuẩn hóa $L_2$, hàm kích hoạt tuần hoàn và hàm mất mát phổ Mel đa thang, đạt tỷ lệ nén xấp xỉ $90$ lần cho âm thanh phổ quát $44{,}1\text{ kHz}$.
+\end{itemize}
+
+Không chỉ dừng lại ở bài toán nén truyền thống, codec neural sử dụng RVQ còn đóng vai trò then chốt với tư cách là \textbf{bộ mã hóa token âm thanh rời rạc} (discrete audio tokenizer) cho thế hệ mô hình ngôn ngữ âm thanh (Audio/Speech Language Models). Nhờ biểu diễn tín hiệu sóng liên tục thành chuỗi các chỉ số nguyên rời rạc có cấu trúc phân cấp từ thô đến tinh (coarse-to-fine), các mô hình Transformer có thể trực tiếp mô hình hóa, sinh và hiểu âm thanh tương tự như văn bản. Các hệ thống nổi bật như \textbf{AudioLM}~\cite{borsos2023audiolm} (sử dụng token từ SoundStream), \textbf{VALL-E}~\cite{wang2023valle} (dùng token 8 tầng từ EnCodec cho tổng hợp tiếng nói zero-shot), \textbf{SpeechTokenizer}~\cite{zhang2024speechtokenizer} và hệ thống đối thoại thời gian thực \textbf{Moshi/Mimi}~\cite{defossez2024moshi} đều đặt nền móng trực tiếp trên kiến trúc RVQ. Do đó, việc nắm vững bản chất toán học của VQ/RVQ và cơ chế hoạt động của codec âm thanh neural có ý nghĩa vừa hàn lâm vừa thực tiễn sâu sắc.
+
+\section{Mục tiêu và phạm vi đề tài}
+
+Xuất phát từ bối cảnh trên, đề tài \emph{``Mã hóa âm thanh bằng mạng neural sử dụng lượng tử hóa vector dư (Residual Vector Quantization -- RVQ)''} đặt ra ba mục tiêu trọng tâm:
+\begin{enumerate}
+    \item Hệ thống hóa đầy đủ cơ sở lý thuyết từ lượng tử hóa vô hướng/vector cổ điển (Lloyd, LBG, $k$-means), vấn đề bùng nổ kích thước sổ mã, nguyên lý lượng tử hóa vector dư (RVQ) cho đến kiến trúc codec neural 1D, cơ chế huấn luyện đầu--cuối (straight-through estimator, EMA, quantizer dropout) và các hàm mất mát miền thời gian--tần số.
+    \item Thiết kế và cài đặt lại hoàn chỉnh mô hình codec âm thanh neural sử dụng RVQ bằng \textbf{MATLAB} (sử dụng Deep Learning Toolbox và Signal Processing Toolbox), bao gồm cả các thí nghiệm minh họa trực quan trên dữ liệu tổng hợp 2D để kiểm chứng thuật toán RVQ và hệ thống nén--giải nén giọng nói thực tế.
+    \item Huấn luyện, kiểm thử và đánh giá định lượng mô hình trên dữ liệu tiếng nói thực tế, phân tích sự đánh đổi giữa tốc độ bit và chất lượng tái tạo cũng như hiệu suất khai thác sổ mã.
+\end{enumerate}
+
+Để phù hợp với quy mô của một bài tập lớn và tài nguyên tính toán trong môi trường MATLAB, đề tài giới hạn phạm vi nghiên cứu như sau:
+\begin{itemize}
+    \item \textbf{Loại tín hiệu và dữ liệu:} Tập trung vào tín hiệu giọng nói đơn kênh (mono) lấy mẫu ở tần số $f_s = 16\text{ kHz}$, khai thác từ tập dữ liệu chuẩn công khai LibriSpeech~\cite{panayotov2015librispeech}.
+    \item \textbf{Dải tốc độ bit:} Khảo sát vùng tốc độ bit thấp co giãn từ $0{,}5\text{ kbps}$ đến $4\text{ kbps}$ bằng một mô hình duy nhất (ứng với tốc độ khung $50\text{ khung/s}$, kích thước sổ mã $K = 1024$ và số tầng hoạt động $M \in \{1, \dots, 8\}$).
+    \item \textbf{Phạm vi huấn luyện:} Tập trung cài đặt phần cốt lõi gồm encoder--decoder tích chập 1D, nút thắt RVQ (cập nhật EMA, khởi tạo $k$-means, thay thế từ mã chết, quantizer dropout) và hàm mất mát tái tạo miền thời gian kết hợp phổ STFT/Mel đa độ phân giải; phần huấn luyện đối kháng (GAN) được trình bày đầy đủ ở mức cơ sở lý thuyết và xem là hướng mở rộng.
+    \item \textbf{Tiêu chí đánh giá:} Đánh giá khách quan bằng tỷ số tín hiệu trên nhiễu (SNR), SNR phân đoạn (segSNR), điểm chất lượng cảm nhận khách quan ViSQOL (MOS-LQO)~\cite{chinen2020visqol}, cùng các chỉ số đặc trưng của lượng tử hóa như entropy chỉ số sổ mã, bitrate thực tế sau mã hóa entropy và độ bối rối (perplexity).
+\end{itemize}
+
+\section{Cấu trúc báo cáo}
+
+Phần còn lại của báo cáo được tổ chức thành các chương nối tiếp nhau một cách chặt chẽ:
+\begin{itemize}
+    \item \textbf{Chương~2 -- Cơ sở lý thuyết:} Trình bày có hệ thống nền tảng toán học của lượng tử hóa vô hướng và vector, thuật toán Lloyd/LBG/$k$-means, bài toán bùng nổ sổ mã, cấu trúc và mã giả RVQ, kiến trúc encoder--RVQ--decoder, các kỹ thuật huấn luyện RVQ trong mạng neural, hàm mất mát âm thanh, bảng so sánh các codec tiêu biểu (SoundStream, EnCodec, DAC) và hệ thống chỉ số đánh giá.
+    \item \textbf{Chương~3 -- Thiết kế và cài đặt hệ thống trên MATLAB:} Mô tả chi tiết kiến trúc mạng thực nghiệm, cấu trúc mô-đun cài đặt lớp RVQ tùy chỉnh trên MATLAB, quy trình tiền xử lý dữ liệu LibriSpeech và cấu hình huấn luyện.
+    \item \textbf{Chương~4 -- Thực nghiệm và đánh giá kết quả:} Trình bày kết quả mô phỏng RVQ trên dữ liệu 2D, kết quả nén--tái tạo giọng nói $16\text{ kHz}$ trên dải $0{,}5$--$4\text{ kbps}$, phân tích phổ, đồ thị méo--tốc độ và phân tích hiệu suất sử dụng sổ mã.
+    \item \textbf{Chương~5 -- Kết luận và hướng phát triển:} Tổng kết những kết quả đạt được, rút ra nhận xét về hạn chế của cài đặt hiện tại và đề xuất các hướng mở rộng như tích hợp huấn luyện GAN, mã hóa entropy và ứng dụng token RVQ.
+\end{itemize}

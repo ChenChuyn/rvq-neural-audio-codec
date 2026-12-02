@@ -1,0 +1,26 @@
+QUAN TRỌNG: KHÔNG chạy lệnh shell/terminal. Chỉ dùng công cụ tìm kiếm/đọc web và công cụ ghi file. Chỉ được tạo/ghi đúng 2 file: sources/lit_decoder_error.md và report/refs_extra.bib (trong thư mục hiện tại D:\HTVT). Không sửa file nào khác.
+
+Bối cảnh: báo cáo tiếng Việt về codec âm thanh neural dùng RVQ (SoundStream, EnCodec, DAC). Cần một mục tổng quan tài liệu: "Sai số lượng tử hóa (phần dư RVQ) đi vào decoder ảnh hưởng thế nào và các bài báo/lý thuyết nói gì".
+
+NHIỆM VỤ: tra web, đọc và KIỂM CHỨNG (tác giả, năm, nơi công bố, arXiv/DOI, URL) từng nguồn dưới đây, rồi tóm tắt CHÍNH XÁC điều mỗi nguồn nói liên quan tới chủ đề, kèm số mục/định lý/phương trình/hình nếu có. Không bịa; nếu không kiểm chứng được nội dung cụ thể thì ghi rõ "chưa kiểm chứng".
+
+Nguồn cần kiểm chứng (bổ sung nguồn uy tín khác nếu thật sự liên quan):
+1. Blau & Michaeli, "The Perception-Distortion Tradeoff", CVPR 2018 (arXiv:1711.06077): định lý đánh đổi méo–cảm nhận; vì sao bộ ước lượng MMSE cho kết quả mờ.
+2. Blau & Michaeli, "Rethinking Lossy Compression: The Rate-Distortion-Perception Tradeoff", ICML 2019 (arXiv:1901.07821).
+3. Yan et al., "On Perceptual Lossy Compression: The Cost of Perceptual Reconstruction and an Optimal Training Framework", ICML 2021 (arXiv:2106.02782): kết quả "méo của bộ giải mã cảm nhận hoàn hảo không quá 2 lần méo MMSE" — kiểm chứng phát biểu chính xác và điều kiện.
+4. Ballé, Laparra, Simoncelli, "End-to-end Optimized Image Compression", ICLR 2017 (arXiv:1611.01704): thay lượng tử hóa bằng nhiễu đều cộng khi huấn luyện.
+5. Agustsson et al., "Soft-to-Hard Vector Quantization for End-to-End Learning Compressible Representations", NeurIPS 2017 (arXiv:1704.00648).
+6. van den Oord et al., VQ-VAE (arXiv:1711.00937): decoder học trên đầu vào đã lượng tử; STE; commitment.
+7. Zeghidour et al., SoundStream (arXiv:2107.03312): quantizer dropout, mô hình co giãn so với mô hình bitrate cố định (kết quả nào?), "denoising"; phát biểu về ảnh hưởng số tầng tới chất lượng.
+8. Défossez et al., EnCodec (arXiv:2210.13438): vai trò discriminator, loss balancer, ảnh hưởng bitrate thấp.
+9. Kumar et al., DAC (arXiv:2306.06546): quantizer dropout làm giảm chất lượng ở bitrate cao (Hình 2), codebook collapse.
+10. Gardner & Rao, "Theoretical analysis of the high-rate vector quantization of LPC parameters", IEEE Trans. Speech and Audio Processing, 1995: ma trận độ nhạy (sensitivity matrix) / méo có trọng số D ≈ E[e^T W(x) e] cho méo phổ — công thức chính xác.
+11. Linder, Zamir, Zeger, "High-resolution source coding for non-difference distortion measures: multidimensional companding", IEEE Trans. Inf. Theory, 1999.
+12. Paliwal & Atal, "Efficient vector quantization of LPC parameters at 24 bits/frame", IEEE Trans. Speech Audio Proc., 1993 (lượng tử LSF có trọng số, split VQ).
+13. Schroeder & Atal, "Code-excited linear prediction (CELP)", ICASSP 1985: phân tích-bằng-tổng-hợp (analysis-by-synthesis) — chọn từ mã theo sai số sau bộ lọc tổng hợp.
+14. Bennett, "Spectra of quantized signals", Bell Syst. Tech. J., 1948 (mô hình nhiễu cộng, tích phân Bennett).
+15. Gersho & Gray (sách 1992): mô hình tốc độ cao, MMSE / điều kiện trọng tâm, nguyên lý trực giao.
+
+OUTPUT 1: sources/lit_decoder_error.md (tiếng Việt): với mỗi nguồn: trích dẫn đầy đủ + link, 3–6 câu tóm tắt CHÍNH XÁC phần liên quan (định lý/công thức nếu có, viết LaTeX), và 1 câu "ý nghĩa cho codec RVQ". Cuối file: mục "Tổng hợp" 10–15 gạch đầu dòng nêu các luận điểm chính mà tài liệu ủng hộ về: (a) mô hình nhiễu cộng của sai số lượng tử; (b) sai số sau biến đổi phi tuyến = méo có trọng số theo ma trận độ nhạy; (c) decoder tối ưu MSE là kỳ vọng có điều kiện → mờ/mượt; (d) đánh đổi méo–cảm nhận, GAN; (e) huấn luyện với lượng tử thật vs nhiễu thay thế; (f) analysis-by-synthesis.
+OUTPUT 2: report/refs_extra.bib: BibTeX cho các nguồn ĐÃ kiểm chứng (khóa dạng blau2018perception, blau2019rethinking, yan2021perceptual, balle2017end, agustsson2017soft, gardner1995theoretical, linder1999high, paliwal1993efficient, schroeder1985celp, bennett1948spectra). Không lặp các khóa đã có: zeghidour2021soundstream, defossez2022encodec, kumar2023dac, vandenoord2017vqvae, gersho1992vector.
+Cuối cùng trả lời ngắn: các file đã tạo, nguồn nào kiểm chứng được, nguồn nào không.

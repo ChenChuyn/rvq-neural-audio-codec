@@ -1,0 +1,15 @@
+% Luồng gradient qua straight-through estimator (vẽ mới bằng TikZ)
+\begin{tikzpicture}[font=\small, >=Stealth,
+  b/.style={draw, rounded corners=2pt, minimum height=8mm, minimum width=16mm, align=center}]
+  \node[b, fill=hustred!12] (enc) {Encoder\\$E_\theta$};
+  \node[b, fill=orange!20, right=14mm of enc] (q) {Lượng tử\\$Q(\cdot)$};
+  \node[b, fill=blue!8, right=14mm of q] (dec) {Decoder\\$G_\phi$};
+  \node[right=8mm of dec] (L) {$\mathcal{L}$};
+  \draw[->] (enc) -- node[above]{$\mathbf{z}$} (q);
+  \draw[->] (q) -- node[above]{$\hat{\mathbf{z}}$} (dec);
+  \draw[->] (dec) -- (L);
+  % lan truyền ngược
+  \draw[->, dashed, hustred, thick] (L.south) |- ++(0,-12mm) -| node[pos=.25, below]{$\partial\mathcal{L}/\partial\hat{\mathbf{z}}$} ([xshift=3mm]dec.south);
+  \draw[->, dashed, hustred, thick] ([xshift=-3mm]dec.south) |- ++(0,-6mm) -| node[pos=.25, below, align=center]{sao chép gradient: $\dfrac{\partial\mathcal{L}}{\partial\mathbf{z}}\approx\dfrac{\partial\mathcal{L}}{\partial\hat{\mathbf{z}}}$} (enc.south);
+  \node[above=2mm of q, font=\scriptsize, align=center] {$\hat{\mathbf{z}}_{\text{STE}}=\mathbf{z}+\mathrm{sg}(\hat{\mathbf{z}}-\mathbf{z})$\\(argmin không khả vi)};
+\end{tikzpicture}

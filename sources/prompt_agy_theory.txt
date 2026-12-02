@@ -1,0 +1,55 @@
+Bạn là trợ lý viết báo cáo kỹ thuật bằng tiếng Việt (bài tập lớn, Đại học Bách Khoa Hà Nội). Đề tài: "Mã hóa âm thanh bằng mạng neural sử dụng lượng tử hóa vector dư (Residual Vector Quantization – RVQ)", cài đặt lại bằng MATLAB.
+
+NHIỆM VỤ: tìm nguồn và viết 2 chương LaTeX + file tài liệu tham khảo + danh sách nguồn. Chỉ được tạo/ghi đúng 4 file sau trong thư mục hiện tại (D:\HTVT), không sửa file nào khác:
+  1. report/chapters/ch1_gioithieu.tex
+  2. report/chapters/ch2_lythuyet.tex
+  3. report/refs.bib
+  4. sources/sources.md
+
+=== BƯỚC 1: TÌM VÀ KIỂM CHỨNG NGUỒN ===
+Tra web để kiểm chứng TỪNG nguồn (tác giả, năm, tên, nơi công bố, arXiv ID/DOI, URL). Chỉ đưa vào nguồn bạn đã xác minh có thật. Danh sách gợi ý (kiểm chứng lại, có thể bổ sung nguồn uy tín khác):
+- SoundStream (Zeghidour et al., 2021, arXiv:2107.03312, IEEE/ACM TASLP)
+- EnCodec "High Fidelity Neural Audio Compression" (Défossez et al., 2022, arXiv:2210.13438)
+- DAC "High-Fidelity Audio Compression with Improved RVQGAN" (Kumar et al., 2023, arXiv:2306.06546)
+- VQ-VAE (van den Oord et al., 2017, arXiv:1711.00937); VQ-VAE-2 (Razavi et al., 2019, arXiv:1906.00446)
+- Lloyd 1982 "Least squares quantization in PCM" (IEEE Trans. IT); Linde, Buzo, Gray 1980 (LBG, IEEE Trans. Commun.); Gray 1984 "Vector quantization" (IEEE ASSP Magazine); Juang & Gray 1982 multistage VQ (ICASSP); Gersho & Gray 1992 (sách "Vector Quantization and Signal Compression")
+- Bengio, Léonard, Courville 2013 straight-through estimator (arXiv:1308.3432)
+- Arthur & Vassilvitskii 2007 k-means++
+- SEANet (Tagliasacchi et al., 2020, arXiv:2009.02095); MelGAN (arXiv:1910.06711); HiFi-GAN (arXiv:2010.05646); Parallel WaveGAN multi-resolution STFT loss (arXiv:1910.11480)
+- ViSQOL v3 (Chinen et al., 2020, arXiv:2004.09584); LibriSpeech (Panayotov et al., ICASSP 2015); Opus (RFC 6716)
+- Ứng dụng token codec: AudioLM (arXiv:2209.03143), VALL-E (arXiv:2301.02111); hướng liên quan: FSQ (arXiv:2309.15505), SpeechTokenizer (arXiv:2308.16052), Mimi/Moshi (arXiv:2410.00037)
+
+=== BƯỚC 2: sources/sources.md ===
+Markdown, chia nhóm (Codec neural RVQ / Lý thuyết VQ / Huấn luyện & loss / Đánh giá & dữ liệu / Ứng dụng). Mỗi nguồn: trích dẫn đầy đủ, link arXiv abs hoặc DOI, link PDF (nếu có), link code chính thức (GitHub, nếu có), 1–2 câu tóm tắt đóng góp. Danh sách này sẽ được đưa vào NotebookLM nên link phải đúng và truy cập công khai được.
+
+=== BƯỚC 3: report/refs.bib ===
+BibTeX cho mọi nguồn đã kiểm chứng; khóa dạng zeghidour2021soundstream, defossez2022encodec, kumar2023dac, ...
+
+=== BƯỚC 4: report/chapters/ch1_gioithieu.tex (khoảng 2 trang) ===
+\chapter{Giới thiệu} : bối cảnh nén âm thanh (codec truyền thống: PCM, ADPCM, MP3, Opus), hạn chế ở bitrate thấp, sự xuất hiện của codec neural, vai trò token rời rạc cho mô hình ngôn ngữ âm thanh; mục tiêu đề tài; phạm vi (giọng nói 16 kHz, 0,5–4 kbps, cài đặt MATLAB); cấu trúc báo cáo.
+
+=== BƯỚC 5: report/chapters/ch2_lythuyet.tex (khoảng 10–12 trang, đây là phần quan trọng nhất) ===
+\chapter{Cơ sở lý thuyết}. Viết chặt chẽ, có công thức đánh số (equation/align), giải thích trực giác cho từng công thức, trích dẫn \cite{...}. Các mục bắt buộc:
+ 2.1 Lượng tử hóa vô hướng và vector: định nghĩa Q: R^d -> C, codebook, ô Voronoi, điều kiện láng giềng gần nhất và điều kiện trọng tâm, méo MSE, tốc độ R = log2(K)/d bit/mẫu, quan hệ méo–tốc độ (quy tắc ~6 dB/bit cho lượng tử vô hướng).
+ 2.2 Thuật toán Lloyd / LBG / k-means: các bước lặp, khởi tạo (splitting, k-means++), hội tụ về cực tiểu cục bộ. Viết mã giả bằng gói algorithm2e hoặc algorithmic (dùng môi trường \begin{algorithm}...).
+ 2.3 Vấn đề bùng nổ codebook: VQ đơn tầng với tốc độ cao cần K = 2^{R d} từ mã (ví dụ 8 kbps, 50 khung/s -> 160 bit/khung -> 2^160 từ mã), không khả thi.
+ 2.4 Lượng tử hóa vector dư (RVQ / multistage VQ): định nghĩa r_0 = z, q_m = Q_m(r_{m-1}), r_m = r_{m-1} - q_m, \hat z = sum q_m; tổng bit = M log2 K; độ phức tạp tìm kiếm M·K thay vì K^M; huấn luyện tuần tự từng tầng (greedy); tính chất thô-đến-tinh và bitrate co giãn; mã giả mã hóa/giải mã RVQ. So sánh ngắn với product VQ và FSQ.
+ 2.5 Kiến trúc codec neural: encoder tích chập 1D (khối residual, conv có stride để giảm mẫu, ví dụ stride 2·4·5·8 = 320 -> 50 khung/s ở 16 kHz), bộ lượng tử RVQ ở không gian tiềm ẩn, decoder đối xứng dùng transposed conv; tính bitrate = khung/s × M × log2 K (ví dụ 50 × 8 × 10 = 4 kbps). Tham chiếu SoundStream/SEANet.
+ 2.6 Huấn luyện RVQ trong mạng neural: (a) straight-through estimator, z + sg(\hat z - z); (b) loss codebook và commitment ||sg(z)-q||^2 + β||z - sg(q)||^2; (c) cập nhật codebook bằng trung bình trượt EMA (công thức N_k, m_k, e_k = m_k/N_k với hệ số decay γ); (d) khởi tạo codebook bằng k-means trên batch đầu; (e) thay thế từ mã "chết"; (f) quantizer dropout: lấy ngẫu nhiên số tầng n_q ∈ {1..M} mỗi batch -> một mô hình cho nhiều bitrate.
+ 2.7 Hàm mất mát: tái tạo miền thời gian L1; multi-resolution STFT loss (spectral convergence + log-magnitude, nhiều cỡ cửa sổ); mel-spectrogram loss; tổng hợp có trọng số. Tổng quan GAN (discriminator đa thang thời gian/STFT, feature matching) chỉ ở mức lý thuyết, nêu là hướng mở rộng.
+ 2.8 So sánh SoundStream, EnCodec, DAC: bảng (tabular, booktabs) gồm: năm, tần số lấy mẫu, frame rate, số codebook, kích thước codebook, dải bitrate, kiểu cập nhật codebook (EMA / factorized + L2-normalized codes trong DAC), loại discriminator. Chỉ ghi số liệu đã kiểm chứng từ bài báo gốc.
+ 2.9 Chỉ số đánh giá: SNR, SNR phân đoạn (segSNR), ViSQOL (MOS-LQO), bitrate, entropy chỉ số codebook (bitrate thực tế sau mã hóa entropy, tỉ lệ sử dụng codebook/perplexity).
+
+YÊU CẦU ĐỊNH DẠNG:
+- Chỉ viết thân chương (bắt đầu bằng \chapter{...}), không có \documentclass. Gói đã có sẵn trong file chính: amsmath, amssymb, bm, graphicx, booktabs, algorithm2e (dùng cú pháp algorithm2e: \KwIn, \KwOut, \For, \If, \tcp), hyperref, cleveref (dùng \cref).
+- Ký hiệu thống nhất: tín hiệu x, vector tiềm ẩn \mathbf{z}_t ∈ R^D, số tầng M, kích thước codebook K, codebook \mathcal{C}_m, sg(·) = stop-gradient.
+- HÌNH: TUYỆT ĐỐI KHÔNG lấy hình từ bài báo/báo cáo có sẵn. Chỉ đặt chỗ cho các hình sau (sẽ được vẽ riêng bằng TikZ hoặc sinh từ kết quả tự chạy MATLAB), dùng đúng label và \input/\includegraphics như sau:
+   \begin{figure}[t]\centering\input{figures/fig_vq_voronoi.tex}\caption{...}\label{fig:vq-voronoi}\end{figure}   (minh họa ô Voronoi 2D)
+   \begin{figure}[t]\centering\input{figures/fig_rvq_block.tex}\caption{...}\label{fig:rvq-block}\end{figure}       (sơ đồ khối RVQ M tầng)
+   \begin{figure}[t]\centering\includegraphics[width=\linewidth]{figures/rvq_2d_stages.pdf}\caption{...}\label{fig:rvq-2d}\end{figure}  (RVQ 3 tầng trên dữ liệu 2D tự sinh, kết quả MATLAB)
+   \begin{figure}[t]\centering\input{figures/fig_codec_arch.tex}\caption{...}\label{fig:codec-arch}\end{figure}   (kiến trúc encoder–RVQ–decoder)
+   \begin{figure}[t]\centering\input{figures/fig_ste.tex}\caption{...}\label{fig:ste}\end{figure}          (luồng gradient qua straight-through)
+  Viết caption tiếng Việt đầy đủ và tham chiếu \cref{} trong văn bản.
+- Văn phong học thuật tiếng Việt, đúng thuật ngữ (kèm thuật ngữ tiếng Anh trong ngoặc lần đầu xuất hiện). Không bịa số liệu.
+
+Cuối cùng, trả lời ngắn gọn: danh sách file đã tạo, số nguồn đã kiểm chứng, nguồn nào không kiểm chứng được (nếu có).

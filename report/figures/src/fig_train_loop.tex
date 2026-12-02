@@ -1,0 +1,38 @@
+% Một iteration huấn luyện codec RVQ: xuôi (liền), ngược (đứt đỏ), EMA codebook (chấm xanh). Vẽ mới.
+\begin{tikzpicture}[font=\small, >=Stealth,
+  b/.style={draw, rounded corners=2pt, minimum height=11mm, minimum width=19mm, align=center},
+  s/.style={circle, fill=black, text=white, font=\scriptsize\bfseries, inner sep=1.2pt},
+  fw/.style={->, thick},
+  bw/.style={->, thick, dashed, hustred},
+  em/.style={->, thick, dotted, blue!70!black}]
+  \node[b, fill=gray!10] (x) {Lô khung\\$\mathbf{X}\in\mathbb{R}^{L\times B}$};
+  \node[b, fill=hustred!12, right=11mm of x] (enc) {Encoder $E_\theta$\\$\mathbf{z}=E_\theta(\mathbf{x})$};
+  \node[b, fill=orange!20, right=11mm of enc, minimum width=27mm] (q) {RVQ $M$ tầng\\$k_m=\arg\min\|\mathbf{r}_{m-1}-\mathbf{e}_{m,k}\|$};
+  \node[b, fill=blue!8, right=11mm of q] (dec) {Decoder $G_\phi$\\$\hat{\mathbf{x}}=G_\phi(\hat{\mathbf{z}})$};
+  \node[b, fill=gray!10, right=11mm of dec, minimum width=24mm] (L) {$\mathcal{L}=\mathcal{L}_{\mathrm{rec}}+\beta\mathcal{L}_{\mathrm{cmt}}$};
+  \draw[fw] (x) -- (enc);
+  \draw[fw] (enc) -- node[above]{$\mathbf{z}$} (q);
+  \draw[fw] (q) -- node[above]{$\hat{\mathbf{z}}$} (dec);
+  \draw[fw] (dec) -- node[above]{$\hat{\mathbf{x}}$} (L);
+  \draw[fw] (x.north) -- ++(0,22mm) -| node[pos=.85, above]{$\mathbf{x}$ (đích)} (L.north);
+  % dropout
+  \node[draw, dashed, rounded corners=2pt, above=5mm of q, align=center, font=\scriptsize, fill=white] (dp) {Quantizer dropout\\$n_q\sim\mathcal{U}\{1..M\}$, $\hat{\mathbf{z}}=\sum_{m\le n_q}\mathbf{q}_m$};
+  \draw[->, thin] (dp) -- (q);
+  % lan truyền ngược
+  \draw[bw] (L.south) -- ++(0,-9mm) coordinate (a) -| node[pos=.25, below]{$\boldsymbol{\delta}_{\hat{\mathbf{x}}}=\partial\mathcal{L}/\partial\hat{\mathbf{x}}$} (dec.south);
+  \draw[bw] ([xshift=-4mm]dec.south) ++(0,0) -- ++(0,-15mm) -| node[pos=.4, below]{STE: $\mathbf{g}_{\mathbf{z}}=\mathbf{g}_{\hat{\mathbf{z}}}+\tfrac{2\beta}{BD}(\mathbf{z}-\hat{\mathbf{z}})$} (enc.south);
+  \node[below=27mm of enc, align=center, font=\scriptsize, text=hustred] (adam) {Adam: $\theta\leftarrow\theta-\eta\,\hat{\mathbf{m}}/(\sqrt{\hat{\mathbf{v}}}+\epsilon)$\\(cả $\theta$ của encoder và $\phi$ của decoder)};
+  % EMA
+  \node[b, fill=blue!5, below=30mm of q, minimum width=34mm] (ema) {Sổ mã EMA\\$N_k,\ \mathbf{m}_k\to\mathbf{e}_k=\mathbf{m}_k/\tilde N_k$};
+  \draw[em] ([xshift=6mm]q.south) -- node[pos=.72, right, font=\scriptsize, align=left]{phần dư $\mathbf{r}_{m-1}$\\và chỉ số $k_m$} ([xshift=6mm]ema.north);
+  \draw[em] ([xshift=-6mm]ema.north) -- node[pos=.28, left, font=\scriptsize]{từ mã mới} ([xshift=-6mm]q.south);
+  % số bước
+  \node[s] at ([xshift=-2mm,yshift=2mm]x.north west) {0};
+  \node[s] at ([xshift=-2mm,yshift=2mm]enc.north west) {2};
+  \node[s] at ([xshift=-2mm,yshift=2mm]q.north west) {2};
+  \node[s] at ([xshift=-2mm,yshift=2mm]dp.north west) {7};
+  \node[s] at ([xshift=-2mm,yshift=2mm]L.north west) {3};
+  \node[s] at ([xshift=2mm,yshift=-6mm]dec.south) {4};
+  \node[s] at ([xshift=-2mm]adam.west) {5};
+  \node[s] at ([xshift=-2mm,yshift=2mm]ema.north west) {6};
+\end{tikzpicture}

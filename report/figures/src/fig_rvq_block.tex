@@ -1,0 +1,45 @@
+% Sơ đồ khối RVQ M tầng: bộ mã hóa (trên) và bộ giải mã (dưới). Vẽ mới bằng TikZ.
+\begin{tikzpicture}[font=\small, >=Stealth, x=1cm, y=1cm,
+  q/.style={draw, rounded corners=2pt, fill=hustred!10, minimum width=10mm, minimum height=7mm},
+  cb/.style={draw, rounded corners=2pt, fill=blue!8, minimum width=14mm, minimum height=7mm},
+  s/.style={draw, circle, inner sep=0pt, minimum size=4.5mm, fill=white},
+  idx/.style={draw, fill=gray!12, minimum width=7mm, minimum height=5mm, font=\scriptsize},
+  dot/.style={circle, fill, inner sep=1pt}]
+  % ---------- bộ mã hóa ----------
+  \node (z) at (0,0) {$\mathbf{z}$};
+  \foreach \m/\xb/\xq/\xs in {1/0.9/1.9/2.9, 2/3.7/4.7/5.7}{
+    \node[dot] (b\m) at (\xb,0) {};
+    \node[q] (Q\m) at (\xq,1.2) {$Q_\m$};
+    \node[s] (s\m) at (\xs,0) {$-$};
+    \node[idx] (i\m) at (\xq,2.3) {$k_\m$};
+    \draw[->] (b\m) |- (Q\m.west);
+    \draw[->] (Q\m.east) -| node[pos=.75, right, font=\scriptsize]{$\mathbf{q}_\m$} (s\m.north);
+    \draw[->] (Q\m) -- (i\m);
+  }
+  \node (dots) at (6.8,0) {$\cdots$};
+  \node[dot] (bM) at (7.7,0) {};
+  \node[q] (QM) at (8.7,1.2) {$Q_M$};
+  \node[idx] (iM) at (8.7,2.3) {$k_M$};
+  \draw[->] (bM) |- (QM.west);
+  \draw[->] (QM) -- (iM);
+  \draw (z) -- node[below, font=\scriptsize]{$\mathbf{r}_0$} (b1);
+  \draw[->] (b1) -- (s1);
+  \draw (s1) -- node[below, font=\scriptsize]{$\mathbf{r}_1$} (b2);
+  \draw[->] (b2) -- (s2);
+  \draw[->] (s2) -- node[below, font=\scriptsize]{$\mathbf{r}_2$} (dots);
+  \draw (dots) -- node[below, font=\scriptsize]{$\mathbf{r}_{M-1}$} (bM);
+  \node[draw, dashed, rounded corners, fit=(i1)(iM), inner sep=3pt,
+        label={[font=\scriptsize]above:dòng bit: $M\log_2 K$ bit cho mỗi vector $\mathbf{z}$}] (bits) {};
+  \node[font=\scriptsize, anchor=west, hustred] at (9.7,0.6) {\textbf{Bộ mã hóa}};
+  % ---------- bộ giải mã ----------
+  \draw[densely dotted, gray] (-0.2,-0.75) -- (10.6,-0.75);
+  \foreach \m/\xq in {1/1.9, 2/4.7, M/8.7}{
+    \node[cb] (c\m) at (\xq,-1.5) {$\mathcal{C}_\m[k_\m]$};
+    \draw[->] (c\m.south) -- node[right, font=\scriptsize]{$\mathbf{q}_\m$} (\xq,-2.5);
+  }
+  \node at (6.8,-1.5) {$\cdots$};
+  \node[s] (sum) at (9.9,-2.5) {$+$};
+  \draw[->] (1.9,-2.5) -- (sum.west);
+  \node[anchor=west] at (10.15,-2.5) {$\hat{\mathbf{z}}=\sum_{m=1}^{M}\mathbf{q}_m$};
+  \node[font=\scriptsize, anchor=west, blue!70!black] at (9.7,-1.5) {\textbf{Bộ giải mã}};
+\end{tikzpicture}

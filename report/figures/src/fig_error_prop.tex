@@ -1,0 +1,22 @@
+% Lan truyền sai số lượng tử r_M qua decoder. Vẽ mới bằng TikZ.
+\begin{tikzpicture}[font=\small, >=Stealth,
+  b/.style={draw, rounded corners=2pt, minimum height=9mm, minimum width=17mm, align=center},
+  s/.style={draw, circle, inner sep=0pt, minimum size=5mm}]
+  \node[b, fill=hustred!12] (enc) {Encoder\\$E$};
+  \node[b, fill=orange!25, right=12mm of enc] (q) {RVQ\\$M$ tầng};
+  \node[b, fill=blue!8, right=22mm of q] (dec) {Decoder\\$G$};
+  \node[left=6mm of enc] (x) {$\mathbf{x}$};
+  \node[right=8mm of dec] (xh) {$\hat{\mathbf{x}}$};
+  \draw[->] (x) -- (enc);
+  \draw[->] (enc) -- node[above]{$\mathbf{z}$} (q);
+  \draw[->] (q) -- node[above]{$\hat{\mathbf{z}} = \mathbf{z} - \mathbf{r}_M$} (dec);
+  \draw[->] (dec) -- (xh);
+  % nhiễu lượng tử
+  \node[below=9mm of q, align=center, font=\footnotesize, hustred] (rm) {sai số lượng tử $\mathbf{r}_M$\\(phần dư sau tầng cuối)};
+  \draw[->, hustred, dashed] (rm) -- (q);
+  % phân rã sai số đầu ra
+  \node[at={([xshift=6mm,yshift=-18mm]xh.south east)}, anchor=north east, align=left, draw=gray, rounded corners, fill=gray!5, font=\footnotesize] (eq) {%
+    $\mathbf{x}-\hat{\mathbf{x}} \;\approx\; \underbrace{\mathbf{x}-G(\mathbf{z})}_{\text{lỗi autoencoder}} \;+\; \underbrace{\mathbf{J}_G(\mathbf{z})\,\mathbf{r}_M}_{\text{lỗi lượng tử qua decoder}}$};
+  \draw[->, gray] (xh.south) -- (xh.south |- eq.north);
+  \node[above=5mm of dec, align=center, font=\footnotesize, blue!60!black] {decoder học trên $\hat{\mathbf{z}}$ $\Rightarrow$ $G(\hat{\mathbf{z}}) \approx \mathbb{E}[\mathbf{x}\mid\hat{\mathbf{z}}]$};
+\end{tikzpicture}

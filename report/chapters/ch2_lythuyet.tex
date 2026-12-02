@@ -1,0 +1,741 @@
+\chapter{Cơ sở lý thuyết}\label{ch:lythuyet}
+
+Chương này trình bày nền tảng lý thuyết cho hệ thống mã hóa âm thanh bằng mạng neural sử dụng lượng tử hóa vector dư (Residual Vector Quantization -- RVQ). Nội dung đi tuần tự từ lý thuyết lượng tử hóa vô hướng và vector cổ điển, thuật toán tối ưu sổ mã (Lloyd/LBG/$k$-means), vấn đề bùng nổ sổ mã của VQ đơn tầng, cơ chế phân rã đa tầng của RVQ, cho đến cách tích hợp và huấn luyện RVQ trong kiến trúc codec âm thanh mạng neural đầu--cuối, các hàm mất mát miền thời gian--tần số, so sánh các codec tiêu biểu và hệ thống chỉ số đánh giá.
+
+Để thống nhất ký hiệu xuyên suốt báo cáo, ta gọi $x[n]$ (hay vector đoạn tín hiệu $\mathbf{x} \in \mathbb{R}^T$) là tín hiệu âm thanh gốc và $\hat{x}[n]$ ($\hat{\mathbf{x}}$) là tín hiệu tái tạo; $\mathbf{z} \in \mathbb{R}^D$ (và $\mathbf{z}_t \in \mathbb{R}^D$ tại khung thời gian $t$) là vector đầu vào của bộ lượng tử hóa trong không gian $D$ chiều; $M$ là số tầng lượng tử hóa của RVQ; $K$ là kích thước sổ mã (số từ mã) của mỗi tầng; $\mathcal{C}_m = \{\mathbf{e}_{m,1}, \dots, \mathbf{e}_{m,K}\} \subset \mathbb{R}^D$ là sổ mã tầng thứ $m$; và $\operatorname{sg}(\cdot)$ là toán tử chặn gradient (stop-gradient).
+
+%==============================================================================
+\section{Lượng tử hóa vô hướng và lượng tử hóa vector}\label{sec:vq-theory}
+%==============================================================================
+
+Lượng tử hóa (quantization) là phép ánh xạ một tập giá trị liên tục (hoặc có lực lượng lớn) sang một tập hữu hạn các giá trị đại diện rời rạc, qua đó cho phép biểu diễn tín hiệu bằng một số bit hữu hạn~\cite{gersho1992vector}. Khi đầu vào là từng mẫu vô hướng $z \in \mathbb{R}$ ($D = 1$), ta có \emph{lượng tử hóa vô hướng} (scalar quantization -- SQ); khi đầu vào là một khối gồm $D > 1$ thành phần ghép thành vector $\mathbf{z} \in \mathbb{R}^D$, ta có \emph{lượng tử hóa vector} (vector quantization -- VQ)~\cite{gray1984vector}.
+
+\subsection{Định nghĩa ánh xạ lượng tử hóa, sổ mã và phân hoạch Voronoi}
+
+Một bộ lượng tử hóa vector $D$ chiều với kích thước $K$ được định nghĩa là ánh xạ
+\begin{equation}\label{eq:vq-mapping}
+    Q : \mathbb{R}^D \longrightarrow \mathcal{C}, \qquad \mathcal{C} = \{\mathbf{e}_1, \mathbf{e}_2, \dots, \mathbf{e}_K\} \subset \mathbb{R}^D,
+\end{equation}
+trong đó tập hữu hạn $\mathcal{C}$ gọi là \emph{sổ mã} (codebook) và mỗi vector $\mathbf{e}_k \in \mathbb{R}^D$ gọi là một \emph{từ mã} (codeword hay codevector) ứng với chỉ số nguyên $k \in \{1, \dots, K\}$. Ánh xạ $Q$ có thể phân tách thành hai bước:
+\begin{enumerate}
+    \item \textbf{Bộ mã hóa lượng tử (encoder):} Gán vector đầu vào $\mathbf{z}$ cho một chỉ số $k = \mathcal{E}_Q(\mathbf{z}) \in \{1, \dots, K\}$.
+    \item \textbf{Bộ giải mã lượng tử (decoder):} Tra bảng (lookup) từ mã tương ứng $\hat{\mathbf{z}} = \mathcal{D}_Q(k) = \mathbf{e}_k$.
+\end{enumerate}
+
+Gắn với mỗi từ mã $\mathbf{e}_k$ là một miền quyết định (decision region hay cell) $V_k = \{\mathbf{z} \in \mathbb{R}^D : Q(\mathbf{z}) = \mathbf{e}_k\}$. Tập hợp $\{V_1, \dots, V_K\}$ tạo thành một phân hoạch rời nhau của toàn bộ không gian $\mathbb{R}^D$:
+\begin{equation}\label{eq:partition}
+    \bigcup_{k=1}^{K} V_k = \mathbb{R}^D, \qquad V_i \cap V_j = \varnothing \quad (\forall i \neq j).
+\end{equation}
+Khi độ đo méo là bình phương khoảng cách Euclid $d(\mathbf{z}, \hat{\mathbf{z}}) = \|\mathbf{z} - \hat{\mathbf{z}}\|_2^2$, miền tối ưu $V_k$ là \emph{ô Voronoi} (Voronoi cell) chứa tất cả các điểm gần $\mathbf{e}_k$ hơn bất kỳ từ mã nào khác (quy ước phá vỡ đồng khoảng cách theo chỉ số nhỏ hơn trên biên):
+\begin{equation}\label{eq:voronoi}
+    V_k = \left\{ \mathbf{z} \in \mathbb{R}^D : \|\mathbf{z} - \mathbf{e}_k\|_2^2 \le \|\mathbf{z} - \mathbf{e}_j\|_2^2,\ \forall j \in \{1, \dots, K\} \right\}.
+\end{equation}
+Về mặt hình học, mỗi ô Voronoi là giao của $K - 1$ nửa không gian đóng giới hạn bởi các siêu phẳng trung trực giữa $\mathbf{e}_k$ và $\mathbf{e}_j$, nên luôn là một đa diện lồi trong $\mathbb{R}^D$. \Cref{fig:vq-voronoi} minh họa trực quan phân hoạch Voronoi trong mặt phẳng hai chiều ($D = 2$): mọi điểm dữ liệu rơi vào cùng một đa giác lồi đều được thay thế bởi chính từ mã nằm bên trong nó.
+
+\begin{figure}[t]\centering\input{figures/fig_vq_voronoi.tex}\caption{Minh họa phân hoạch Voronoi hai chiều ($D=2$) trong lượng tử hóa vector: không gian dữ liệu được chia thành các đa diện lồi $V_k$ ứng với từng từ mã $\mathbf{e}_k \in \mathcal{C}$, mỗi vector đầu vào $\mathbf{z}$ được ánh xạ về từ mã gần nhất theo chuẩn Euclid.}\label{fig:vq-voronoi}\end{figure}
+
+\subsection{Hàm méo MSE và hai điều kiện tối ưu Lloyd--Max}
+
+Giả sử vector ngẫu nhiên $\mathbf{Z} \in \mathbb{R}^D$ có hàm mật độ xác suất $p(\mathbf{z})$. Chất lượng trung bình của bộ lượng tử hóa được đo bằng \emph{sai số bình phương trung bình} (Mean Squared Error -- MSE) kỳ vọng (thường tính trên toàn bộ vector hoặc chuẩn hóa theo chiều $1/D$):
+\begin{equation}\label{eq:vq-mse}
+    D_{\mathrm{MSE}}(\mathcal{C}, \{V_k\}) = \mathbb{E}\!\left[\|\mathbf{Z} - Q(\mathbf{Z})\|_2^2\right] = \sum_{k=1}^{K} \int_{V_k} \|\mathbf{z} - \mathbf{e}_k\|_2^2 \, p(\mathbf{z}) \, \mathrm{d}\mathbf{z}.
+\end{equation}
+Một bộ lượng tử hóa tối ưu tìm đồng thời phân hoạch $\{V_k\}$ và sổ mã $\mathcal{C}$ để cực tiểu hóa $D_{\mathrm{MSE}}$. Theo phân tích kinh điển của Lloyd~\cite{lloyd1982least} và tổng quát hóa sang không gian đa chiều của Linde--Buzo--Gray và Gersho--Gray~\cite{linde1980algorithm,gersho1992vector}, bộ lượng tử hóa tối ưu phải thỏa mãn hai điều kiện cần sau:
+
+\begin{enumerate}
+    \item \textbf{Điều kiện láng giềng gần nhất (Nearest-Neighbor Condition):} Với một sổ mã $\mathcal{C}$ cố định, phân hoạch tối ưu làm cực tiểu~\cref{eq:vq-mse} phải gán mỗi điểm $\mathbf{z}$ vào từ mã có khoảng cách nhỏ nhất:
+    \begin{equation}\label{eq:nn-cond}
+        Q(\mathbf{z}) = \mathbf{e}_{k^*}, \qquad k^* = \arg\min_{k \in \{1, \dots, K\}} \|\mathbf{z} - \mathbf{e}_k\|_2^2.
+    \end{equation}
+    Trực giác của điều kiện này rất rõ ràng: vì tích phân~\cref{eq:vq-mse} là tổng có trọng số dương $p(\mathbf{z}) \ge 0$, để cực tiểu hóa toàn cục ta phải cực tiểu hóa sai số từng điểm $\|\mathbf{z} - Q(\mathbf{z})\|_2^2$, và điều đó xảy ra đúng khi $\{V_k\}$ là các ô Voronoi~\cref{eq:voronoi}.
+
+    \item \textbf{Điều kiện trọng tâm (Centroid Condition):} Với một phân hoạch $\{V_k\}$ cố định (sao cho $\mathbb{P}(\mathbf{Z} \in V_k) > 0$), đạo hàm riêng của~\cref{eq:vq-mse} theo $\mathbf{e}_k$ bằng
+    \begin{equation}\label{eq:centroid-deriv}
+        \nabla_{\mathbf{e}_k} D_{\mathrm{MSE}} = -2 \int_{V_k} (\mathbf{z} - \mathbf{e}_k) \, p(\mathbf{z}) \, \mathrm{d}\mathbf{z} = \mathbf{0},
+    \end{equation}
+    từ đó suy ra từ mã tối ưu phải là kỳ vọng có điều kiện (tâm khối lượng) của ô $V_k$:
+    \begin{equation}\label{eq:centroid-cond}
+        \mathbf{e}_k^* = \mathbb{E}\!\left[\mathbf{Z} \mid \mathbf{Z} \in V_k\right] = \frac{\int_{V_k} \mathbf{z} \, p(\mathbf{z}) \, \mathrm{d}\mathbf{z}}{\int_{V_k} p(\mathbf{z}) \, \mathrm{d}\mathbf{z}}.
+    \end{equation}
+    Trực giác: trong chuẩn bình phương Euclid, trung bình cộng là điểm duy nhất làm cực tiểu tổng bình phương khoảng cách đến mọi điểm trong miền $V_k$. Do ma trận Hessian $\nabla_{\mathbf{e}_k}^2 D_{\mathrm{MSE}} = 2\,\mathbb{P}(\mathbf{Z}\in V_k)\mathbf{I}_D$ xác định dương, điểm trọng tâm này là cực tiểu duy nhất của từng ô.
+\end{enumerate}
+
+\subsection{Tốc độ bit và quan hệ méo--tốc độ}
+
+Nếu không sử dụng mã hóa entropy (tức mã hóa độ dài cố định), chỉ số $k \in \{1, \dots, K\}$ đòi hỏi $\log_2 K$ bit cho mỗi vector $D$ chiều. Khi đó, \emph{tốc độ lượng tử hóa} (rate) tính trên mỗi mẫu (hay mỗi chiều) là
+\begin{equation}\label{eq:vq-rate}
+    R = \frac{\log_2 K}{D} \quad (\text{bit/mẫu}).
+\end{equation}
+Để hiểu rõ quan hệ méo--tốc độ (rate--distortion tradeoff), xét trường hợp cơ bản nhất là lượng tử hóa vô hướng đều ($D = 1$) trên đoạn $[-A, A]$ với $K = 2^R$ mức và bước lượng tử hóa $\Delta = \frac{2A}{K} = \frac{2A}{2^R}$. Dưới giả thiết tốc độ cao (high-rate assumption), sai số lượng tử hóa $e = z - Q(z)$ xấp xỉ phân bố đều trên $[-\Delta/2, \Delta/2]$, nên phương sai nhiễu lượng tử hóa bằng~\cite{gersho1992vector}:
+\begin{equation}\label{eq:sq-noise}
+    \sigma_e^2 = \frac{1}{\Delta} \int_{-\Delta/2}^{\Delta/2} e^2 \, \mathrm{d}e = \frac{\Delta^2}{12} = \frac{A^2}{3 \cdot 2^{2R}}.
+\end{equation}
+Với tín hiệu có công suất $\sigma_z^2$ (chẳng hạn tín hiệu phân bố đều trên $[-A, A]$ có $\sigma_z^2 = A^2/3$, hoặc tổng quát $\sigma_z^2 = A^2 / \kappa^2$ với hệ số đỉnh $\kappa$), tỷ số tín hiệu trên nhiễu lượng tử hóa (SQNR) theo decibel là
+\begin{equation}\label{eq:sq-6db}
+    \mathrm{SQNR}_{\mathrm{dB}} = 10 \log_{10}\!\left(\frac{\sigma_z^2}{\sigma_e^2}\right) = 10 \log_{10}\!\left(2^{2R}\right) + C_0 \approx 6{,}02\, R + C_0 \quad (\text{dB}),
+\end{equation}
+trong đó hằng số $C_0$ phụ thuộc vào dạng phân bố biên độ của tín hiệu ($C_0 = 0\text{ dB}$ cho phân bố đều; $C_0 \approx 1{,}76\text{ dB}$ cho sóng sin toàn thang). Công thức~\cref{eq:sq-6db} phát biểu \textbf{quy tắc kinh điển $\approx 6\text{ dB/bit}$}: tăng thêm $1\text{ bit/mẫu}$ trong lượng tử hóa vô hướng làm giảm công suất nhiễu lượng tử đi $4$ lần, tương đương tăng SQNR thêm khoảng $6{,}02\text{ dB}$.
+
+Theo định lý lý thuyết méo--tốc độ của Shannon, ngay cả khi các thành phần của $\mathbf{z}$ độc lập thống kê, lượng tử hóa vector ($D > 1$) vẫn luôn đạt hiệu năng cao hơn hoặc bằng lượng tử hóa vô hướng ở cùng tốc độ $R$~\cite{gray1984vector,gersho1992vector}. Lợi ích của VQ đến từ ba nguồn chính: (i) \emph{độ lợi tương quan} (khai thác tương quan tuyến tính và phi tuyến giữa các chiều của $\mathbf{z}$), (ii) \emph{độ lợi hình dạng mật độ} (phân bố các từ mã bám sát đa tạp dữ liệu có xác suất cao thay vì trải đều theo lưới tích Descartes), và (iii) \emph{độ lợi đóng gói không gian} (packing gain -- các đa diện Voronoi gần dạng siêu cầu trong không gian nhiều chiều có mô-men quán tính nhỏ hơn hình siêu lập phương của lượng tử hóa vô hướng). Đây chính là nền tảng khiến VQ trở thành khối cốt lõi trong nén âm thanh hiện đại.
+
+%==============================================================================
+\section{Thuật toán Lloyd, LBG và $k$-means}\label{sec:lbg-kmeans}
+%==============================================================================
+
+Trong thực tế, hàm mật độ xác suất $p(\mathbf{z})$ hiếm khi biết trước dưới dạng giải tích; thay vào đó ta có tập dữ liệu huấn luyện hữu hạn $\mathcal{Z} = \{\mathbf{z}^{(1)}, \mathbf{z}^{(2)}, \dots, \mathbf{z}^{(N)}\} \subset \mathbb{R}^D$. Khi thay kỳ vọng trong~\cref{eq:vq-mse} bằng trung bình thực nghiệm trên $\mathcal{Z}$, hàm mục tiêu trở thành
+\begin{equation}\label{eq:emp-mse}
+    J\!\left(\mathcal{C}, \{S_k\}\right) = \frac{1}{N} \sum_{k=1}^{K} \sum_{\mathbf{z}^{(i)} \in S_k} \left\|\mathbf{z}^{(i)} - \mathbf{e}_k\right\|_2^2,
+\end{equation}
+trong đó $S_k \subseteq \mathcal{Z}$ là tập các mẫu huấn luyện được gán vào từ mã $\mathbf{e}_k$.
+
+Thuật toán \textbf{Linde--Buzo--Gray (LBG)}~\cite{linde1980algorithm} -- thực chất là phiên bản rời rạc đa chiều của thuật toán \textbf{Lloyd}~\cite{lloyd1982least} và trùng khớp về mặt toán học với thuật toán phân cụm \textbf{$k$-means} -- tối ưu hóa~\cref{eq:emp-mse} bằng chiến lược \emph{tối ưu luân phiên} (alternating minimization). Tại mỗi vòng lặp $r = 1, 2, \dots$:
+\begin{itemize}
+    \item \textbf{Bước gán cụm (phân hoạch):} Giữ cố định sổ mã $\mathcal{C}^{(r-1)}$, phân chia tập dữ liệu theo điều kiện láng giềng gần nhất~\cref{eq:nn-cond}:
+    \begin{equation}\label{eq:kmeans-assign}
+        S_k^{(r)} = \left\{ \mathbf{z}^{(i)} \in \mathcal{Z} : k = \arg\min_{j \in \{1,\dots,K\}} \left\|\mathbf{z}^{(i)} - \mathbf{e}_j^{(r-1)}\right\|_2^2 \right\}.
+    \end{equation}
+    \item \textbf{Bước cập nhật trọng tâm:} Giữ cố định phân hoạch $\{S_k^{(r)}\}$, cập nhật từng từ mã bằng trung bình mẫu theo điều kiện trọng tâm~\cref{eq:centroid-cond}:
+    \begin{equation}\label{eq:kmeans-update}
+        \mathbf{e}_k^{(r)} = \frac{1}{|S_k^{(r)}|} \sum_{\mathbf{z}^{(i)} \in S_k^{(r)}} \mathbf{z}^{(i)} \qquad \text{nếu } |S_k^{(r)}| > 0.
+    \end{equation}
+    Nếu xuất hiện cụm rỗng ($|S_k^{(r)}| = 0$), từ mã $\mathbf{e}_k$ được tái khởi tạo bằng mẫu có sai số lượng tử hóa lớn nhất hoặc bằng cách tách từ mã của cụm có phương sai lớn nhất.
+\end{itemize}
+
+\subsection{Tính hội tụ và các phương pháp khởi tạo sổ mã}
+
+Vì bước~\cref{eq:kmeans-assign} chỉ có thể giữ nguyên hoặc làm giảm khoảng cách của từng điểm đến từ mã gán cho nó, và bước~\cref{eq:kmeans-update} cực tiểu hóa chính xác tổng bình phương sai số trong mỗi cụm, dãy giá trị hàm mục tiêu thỏa mãn tính \emph{đơn điệu không tăng}:
+\begin{equation}\label{eq:lbg-monotone}
+    J\!\left(\mathcal{C}^{(r)}, \{S_k^{(r)}\}\right) \le J\!\left(\mathcal{C}^{(r-1)}, \{S_k^{(r)}\}\right) \le J\!\left(\mathcal{C}^{(r-1)}, \{S_k^{(r-1)}\}\right).
+\end{equation}
+Do số cách phân hoạch $N$ điểm vào $K$ cụm là hữu hạn và $J \ge 0$, thuật toán chắc chắn dừng sau hữu hạn bước (hoặc khi mức giảm tương đối $(J^{(r-1)} - J^{(r)})/J^{(r-1)} < \varepsilon$). Tuy nhiên, vì $J$ là hàm không lồi theo $(\mathcal{C}, \{S_k\})$, LBG/$k$-means chỉ đảm bảo hội tụ về một \emph{cực tiểu cục bộ} và chất lượng nghiệm phụ thuộc mạnh vào bước khởi tạo sổ mã ban đầu $\mathcal{C}^{(0)}$. Hai kỹ thuật khởi tạo quan trọng nhất gồm:
+\begin{enumerate}
+    \item \textbf{Tách từ mã (Splitting trong LBG)~\cite{linde1980algorithm}:} Bắt đầu với $K_0 = 1$ từ mã là trọng tâm toàn bộ dữ liệu $\mathbf{e}_1 = \frac{1}{N}\sum_{i=1}^N \mathbf{z}^{(i)}$. Ở mỗi giai đoạn nhân đôi, mỗi từ mã hiện có $\mathbf{e}_k$ được tách thành hai từ mã nhiễu động nhẹ $\mathbf{e}_k^{(+)} = \mathbf{e}_k(1 + \delta)$ và $\mathbf{e}_k^{(-)} = \mathbf{e}_k(1 - \delta)$ (hoặc $\mathbf{e}_k \pm \boldsymbol{\epsilon}$ với $\|\boldsymbol{\epsilon}\|_2$ nhỏ), rồi chạy vòng lặp Lloyd đến khi hội tụ trước khi tiếp tục nhân đôi cho đến khi đạt kích thước $K = 2^B$.
+    \item \textbf{Khởi tạo $k$-means++~\cite{arthur2007kmeanspp}:} Chọn từ mã đầu tiên $\mathbf{e}_1$ ngẫu nhiên đều từ $\mathcal{Z}$. Với mỗi từ mã tiếp theo $k = 2, \dots, K$, tính khoảng cách bình phương ngắn nhất từ mỗi điểm đến tập từ mã đã chọn $D_{\min}^2(\mathbf{z}^{(i)}) = \min_{1 \le j < k} \|\mathbf{z}^{(i)} - \mathbf{e}_j\|_2^2$, sau đó lấy mẫu $\mathbf{e}_k = \mathbf{z}^{(i)}$ với xác suất tỷ lệ với $D_{\min}^2(\mathbf{z}^{(i)})$:
+    \begin{equation}\label{eq:kmeanspp-prob}
+        P(\mathbf{z}^{(i)}) = \frac{D_{\min}^2(\mathbf{z}^{(i)})}{\sum_{l=1}^{N} D_{\min}^2(\mathbf{z}^{(l)})}.
+    \end{equation}
+    Arthur và Vassilvitskii~\cite{arthur2007kmeanspp} chứng minh khởi tạo $k$-means++ không chỉ giảm mạnh xác suất rơi vào cực tiểu cục bộ xấu và rút ngắn số vòng lặp hội tụ, mà còn đảm bảo cận lý thuyết $\mathbb{E}[J] \le 8(\ln K + 2)\,J^*$ so với nghiệm tối ưu toàn cục $J^*$.
+\end{enumerate}
+
+\Cref{alg:lbg-kmeans} tóm tắt quy trình đầy đủ của thuật toán thiết kế sổ mã LBG/$k$-means sử dụng khởi tạo $k$-means++.
+
+\begin{algorithm}[t]
+\caption{Thuật toán thiết kế sổ mã Lloyd / LBG / $k$-means (khởi tạo $k$-means++)}\label{alg:lbg-kmeans}
+\KwIn{Tập vector huấn luyện $\mathcal{Z} = \{\mathbf{z}^{(1)}, \dots, \mathbf{z}^{(N)}\} \subset \mathbb{R}^D$; kích thước sổ mã $K$; ngưỡng dừng $\varepsilon > 0$; số vòng lặp tối đa $R_{\max}$.}
+\KwOut{Sổ mã tối ưu cục bộ $\mathcal{C} = \{\mathbf{e}_1, \dots, \mathbf{e}_K\}$.}
+\tcp{Bước 1: Khởi tạo sổ mã bằng k-means++}
+Chọn ngẫu nhiên đều $\mathbf{e}_1 \in \mathcal{Z}$\;
+\For{$k \leftarrow 2$ \KwTo $K$}{
+    Tính $D_{\min}^2(\mathbf{z}^{(i)}) \leftarrow \min_{1 \le j < k} \|\mathbf{z}^{(i)} - \mathbf{e}_j\|_2^2$ với mọi $i = 1, \dots, N$\;
+    Lấy mẫu $\mathbf{e}_k \leftarrow \mathbf{z}^{(i)}$ theo phân bố xác suất $P(\mathbf{z}^{(i)}) \propto D_{\min}^2(\mathbf{z}^{(i)})$\;
+}
+$J_{\mathrm{prev}} \leftarrow +\infty$\;
+\tcp{Bước 2: Lặp tối ưu luân phiên Lloyd}
+\For{$r \leftarrow 1$ \KwTo $R_{\max}$}{
+    Khởi tạo $S_k \leftarrow \varnothing$ với mọi $k = 1, \dots, K$\;
+    \For{$i \leftarrow 1$ \KwTo $N$}{
+        $k^* \leftarrow \arg\min_{k \in \{1,\dots,K\}} \|\mathbf{z}^{(i)} - \mathbf{e}_k\|_2^2$\;
+        $S_{k^*} \leftarrow S_{k^*} \cup \{\mathbf{z}^{(i)}\}$\;
+    }
+    \For{$k \leftarrow 1$ \KwTo $K$}{
+        \If{$|S_k| > 0$}{
+            $\mathbf{e}_k \leftarrow \frac{1}{|S_k|} \sum_{\mathbf{z} \in S_k} \mathbf{z}$\;
+        }
+        \If{$|S_k| = 0$}{
+            Gán $\mathbf{e}_k$ bằng mẫu $\mathbf{z}^{(i)} \in \mathcal{Z}$ có sai số lượng tử hóa lớn nhất\;
+        }
+    }
+    $J \leftarrow \frac{1}{N} \sum_{k=1}^{K} \sum_{\mathbf{z} \in S_k} \|\mathbf{z} - \mathbf{e}_k\|_2^2$\;
+    \If{$(J_{\mathrm{prev}} - J) / J_{\mathrm{prev}} < \varepsilon$}{
+        \textbf{break}\;
+    }
+    $J_{\mathrm{prev}} \leftarrow J$\;
+}
+\Return $\mathcal{C} = \{\mathbf{e}_1, \dots, \mathbf{e}_K\}$\;
+\end{algorithm}
+
+%==============================================================================
+\section{Vấn đề bùng nổ kích thước sổ mã trong VQ đơn tầng}\label{sec:codebook-explosion}
+%==============================================================================
+
+Mặc dù VQ đơn tầng (single-stage / unconstrained VQ) đạt độ lợi méo--tốc độ cao về mặt lý thuyết, việc mở rộng nó lên tốc độ bit trung bình và cao vấp phải rào cản căn bản gọi là \textbf{vấn đề bùng nổ kích thước sổ mã} (codebook explosion)~\cite{gray1984vector,gersho1992vector}.
+
+Từ định nghĩa tốc độ lượng tử hóa~\cref{eq:vq-rate}, nếu mỗi vector tiềm ẩn $\mathbf{z}_t \in \mathbb{R}^D$ cần mang ngân sách $B = R D$ bit để đạt độ trung thực mong muốn, số lượng từ mã bắt buộc phải có trong một sổ mã duy nhất tăng theo hàm mũ theo $B$:
+\begin{equation}\label{eq:codebook-exp}
+    K = 2^{B} = 2^{R D}.
+\end{equation}
+Do đó, cả hai tài nguyên thiết yếu của bộ lượng tử hóa đơn tầng đều bùng nổ theo hàm mũ:
+\begin{itemize}
+    \item \textbf{Chi phí bộ nhớ lưu trữ sổ mã:} Cần lưu $K$ vector $D$ chiều, tức $\mathcal{O}(K D) = \mathcal{O}(D \cdot 2^B)$ số thực dấu phẩy động.
+    \item \textbf{Độ phức tạp tính toán khi mã hóa:} Tìm kiếm vét cạn láng giềng gần nhất~\cref{eq:nn-cond} đòi hỏi tính $K$ khoảng cách trong $\mathbb{R}^D$, tương đương $\mathcal{O}(K D) = \mathcal{O}(D \cdot 2^B)$ phép nhân--cộng cho mỗi khung thời gian.
+    \item \textbf{Yêu cầu dữ liệu huấn luyện:} Để ước lượng tin cậy trọng tâm của $K$ ô Voronoi mà không gây quá khớp (overfitting) hay tạo ra vô số ô rỗng, số mẫu huấn luyện tối thiểu phải lớn hơn $K$ ít nhất một đến hai bậc độ lớn.
+\end{itemize}
+
+\paragraph{Ví dụ định lượng cho bài toán mã hóa âm thanh.}
+Giả sử một codec âm thanh hoạt động ở tốc độ khung tiềm ẩn $f_r = 50\text{ khung/s}$ (mỗi khung $20\text{ ms}$) và yêu cầu tốc độ bit mục tiêu $R_b = 8\text{ kbps}$ ($8000\text{ bit/s}$). Khi đó, số bit cần biểu diễn cho mỗi khung vector là
+\begin{equation}\label{eq:example-bits}
+    B = \frac{R_b}{f_r} = \frac{8000}{50} = 160 \text{ bit/khung}.
+\end{equation}
+Nếu dùng VQ đơn tầng, kích thước sổ mã yêu cầu lên tới
+\begin{equation}\label{eq:example-k}
+    K = 2^{160} \approx 1{,}46 \times 10^{48} \text{ từ mã}.
+\end{equation}
+Ngay cả ở tốc độ thấp hơn nhiều là $R_b = 2\text{ kbps}$ tại $50\text{ khung/s}$ ($B = 40\text{ bit/khung}$), VQ đơn tầng vẫn đòi hỏi $K = 2^{40} \approx 1{,}1 \times 10^{12}$ từ mã (với $D = 128$ và chuẩn float32, chỉ riêng bộ nhớ lưu sổ mã đã vượt $560\text{ TB}$). Con số này hoàn toàn bất khả thi về mặt vật lý lẫn thuật toán. Chính vì thế, để kết hợp lợi ích hình học của VQ với ngân sách bit lớn của âm thanh, ta buộc phải áp dụng các cấu trúc VQ phân rã (structured VQ), trong đó nổi bật nhất cho codec neural là \emph{lượng tử hóa vector dư} (RVQ).
+
+%==============================================================================
+\section{Lượng tử hóa vector dư (RVQ / Multistage VQ)}\label{sec:rvq}
+%==============================================================================
+
+Lượng tử hóa vector dư (Residual Vector Quantization -- RVQ), vốn được Juang và Gray đề xuất lần đầu trong mã hóa tiếng nói dưới tên gọi \emph{lượng tử hóa vector đa tầng} (Multistage VQ -- MSVQ)~\cite{juang1982multiple,gersho1992vector}, giải quyết bài toán bùng nổ sổ mã bằng cách phân rã phép lượng tử hóa một lần ở độ phân giải cao thành chuỗi $M$ bước lượng tử hóa tuần tự ở độ phân giải thấp hơn, trong đó mỗi tầng lượng tử hóa \emph{phần dư} (sai số còn lại) của các tầng đứng trước~\cite{zeghidour2021soundstream}.
+
+\subsection{Mô hình toán học của RVQ $M$ tầng}
+
+Cho vector đầu vào $\mathbf{z} \in \mathbb{R}^D$ và chuỗi $M$ bộ lượng tử hóa vector $Q_1, Q_2, \dots, Q_M$ với các sổ mã tương ứng $\mathcal{C}_1, \mathcal{C}_2, \dots, \mathcal{C}_M \subset \mathbb{R}^D$, mỗi sổ mã có kích thước $K$ (tổng quát có thể khác nhau $K_m$, nhưng trong các codec neural thường chọn đồng nhất $K_m = K$). Quá trình mã hóa RVQ được định nghĩa đệ quy từ phần dư ban đầu $\mathbf{r}_0 = \mathbf{z}$: với mỗi tầng $m = 1, 2, \dots, M$,
+\begin{align}
+    k_m &= \arg\min_{k \in \{1, \dots, K\}} \left\| \mathbf{r}_{m-1} - \mathbf{e}_{m,k} \right\|_2^2, \label{eq:rvq-idx} \\
+    \mathbf{q}_m &= Q_m(\mathbf{r}_{m-1}) = \mathbf{e}_{m, k_m}, \label{eq:rvq-quant} \\
+    \mathbf{r}_m &= \mathbf{r}_{m-1} - \mathbf{q}_m. \label{eq:rvq-res}
+\end{align}
+Bộ mã hóa chỉ cần truyền hoặc lưu trữ bộ $M$ chỉ số rời rạc $(k_1, k_2, \dots, k_M) \in \{1, \dots, K\}^M$. Tại phía giải mã, vector lượng tử hóa $\hat{\mathbf{z}}$ được khôi phục đơn giản bằng tổng các từ mã tra cứu từ $M$ sổ mã:
+\begin{equation}\label{eq:rvq-recon}
+    \hat{\mathbf{z}} = \sum_{m=1}^{M} \mathbf{q}_m = \sum_{m=1}^{M} \mathbf{e}_{m, k_m}.
+\end{equation}
+Từ quan hệ đệ quy~\cref{eq:rvq-res}, có thể thấy ngay sai số lượng tử hóa tổng của toàn bộ khối RVQ chính bằng phần dư sau tầng cuối cùng:
+\begin{equation}\label{eq:rvq-err}
+    \mathbf{z} - \hat{\mathbf{z}} = \mathbf{r}_0 - \sum_{m=1}^{M} \mathbf{q}_m = \mathbf{r}_M.
+\end{equation}
+Trực giác hình học của~\cref{eq:rvq-idx}--\cref{eq:rvq-err} rất sáng rõ: tầng $m=1$ đặt một xấp xỉ thô $\mathbf{q}_1$ cho $\mathbf{z}$; tầng $m=2$ nhìn vào vector sai số $\mathbf{r}_1 = \mathbf{z} - \mathbf{q}_1$ để bù phần thiếu hụt bằng $\mathbf{q}_2$; cứ tiếp tục như vậy, mỗi tầng bổ sung lại thu hẹp bán kính sai số còn lại. Nếu sổ mã mỗi tầng chứa vector không hoặc được tối ưu theo điều kiện trọng tâm trên phân bố phần dư, năng lượng sai số trung bình giảm đơn điệu theo số tầng:
+\begin{equation}\label{eq:rvq-energy}
+    \mathbb{E}\!\left[\|\mathbf{r}_M\|_2^2\right] \le \mathbb{E}\!\left[\|\mathbf{r}_{M-1}\|_2^2\right] \le \dots \le \mathbb{E}\!\left[\|\mathbf{r}_1\|_2^2\right] \le \mathbb{E}\!\left[\|\mathbf{r}_0\|_2^2\right].
+\end{equation}
+
+\Cref{fig:rvq-block} minh họa sơ đồ khối mã hóa và giải mã của bộ lượng tử hóa RVQ $M$ tầng, còn \cref{fig:rvq-2d} thể hiện kết quả mô phỏng trực quan RVQ 3 tầng trên tập điểm 2D tự sinh bằng MATLAB, cho thấy độ mịn của các điểm tái tạo tổ hợp tăng nhanh qua từng tầng trong khi biên độ phần dư co rút rõ rệt về gần gốc tọa độ.
+
+\begin{figure}[t]\centering\input{figures/fig_rvq_block.tex}\caption{Sơ đồ khối bộ lượng tử hóa vector dư (RVQ) gồm $M$ tầng nối tiếp: tầng $m$ lượng tử hóa phần dư $\mathbf{r}_{m-1}$ tạo ra chỉ số $k_m$ và vector lượng tử $\mathbf{q}_m$, sau đó trừ đi để tạo phần dư $\mathbf{r}_m$ cho tầng kế tiếp; đầu ra tái tạo là tổng $\hat{\mathbf{z}} = \sum_{m=1}^{M} \mathbf{q}_m$.}\label{fig:rvq-block}\end{figure}
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{figures/rvq_2d_stages.png}\caption{Minh họa hoạt động của RVQ 3 tầng trên tập dữ liệu 2D tự sinh bằng MATLAB: phân bố điểm tái tạo tích lũy $\hat{\mathbf{z}}^{(m)}$ ngày càng phủ sát đám mây dữ liệu và phương sai phần dư $\mathbf{r}_m$ giảm mạnh khi tăng số tầng từ $m=1$ đến $m=3$.}\label{fig:rvq-2d}\end{figure}
+
+\subsection{Dung lượng biểu diễn, độ phức tạp và tính chất co giãn}
+
+Sức mạnh của RVQ thể hiện qua sự tách biệt giữa \emph{số điểm biểu diễn hiệu dụng} và \emph{chi phí tính toán/lưu trữ}:
+\begin{itemize}
+    \item \textbf{Ngân sách bit và số điểm tổ hợp:} Mỗi khung truyền $M$ chỉ số thuộc $\{1, \dots, K\}$, nên tổng số bit trên mỗi khung là
+    \begin{equation}\label{eq:rvq-bits}
+        B = M \log_2 K \quad (\text{bit/khung}).
+    \end{equation}
+    Tập các điểm tái tạo khả dĩ là tổng Minkowski $\mathcal{C}_{\mathrm{eff}} = \mathcal{C}_1 + \mathcal{C}_2 + \dots + \mathcal{C}_M$, có kích thước tối đa lên tới $K^M = 2^{M \log_2 K}$ điểm trong $\mathbb{R}^D$.
+    \item \textbf{Giảm độ phức tạp theo hàm mũ:} Thay vì lưu và tìm kiếm trên $K^M$ từ mã như VQ đơn tầng, RVQ chỉ lưu $M \cdot K$ từ mã (bộ nhớ $\mathcal{O}(M K D)$) và khi tìm kiếm tuần tự tham lam chỉ thực hiện $M \cdot K$ phép đo khoảng cách (độ phức tạp $\mathcal{O}(M K D)$). Quay lại ví dụ $B = 160\text{ bit/khung}$ ở \cref{sec:codebook-explosion}: nếu dùng $M = 16$ tầng với $K = 1024$ ($\log_2 K = 10\text{ bit}$), RVQ chỉ cần lưu $16 \times 1024 = 16\,384$ từ mã thay vì $2^{160}$ từ mã!
+    \item \textbf{Tính chất thô-đến-tinh (coarse-to-fine) và co giãn bitrate (bitrate scalability):} Do cấu trúc cộng dồn, chỉ bằng cách giữ lại $M' \le M$ chỉ số đầu tiên $(k_1, \dots, k_{M'})$, bộ giải mã vẫn có thể tái tạo tức thời một bản xấp xỉ hợp lệ:
+    \begin{equation}\label{eq:rvq-scalable}
+        \hat{\mathbf{z}}^{(M')} = \sum_{m=1}^{M'} \mathbf{q}_m, \qquad 1 \le M' \le M.
+    \end{equation}
+    Các tầng đầu ($m$ nhỏ) nắm bắt thành phần năng lượng chính và cấu trúc thô của tín hiệu, còn các tầng sau bổ sung chi tiết tinh vi. Đặc tính \emph{luồng bit nhúng} (embedded bitstream) này cho phép điều chỉnh bitrate linh hoạt theo băng thông mạng mà không cần mã hóa lại từ đầu.
+\end{itemize}
+
+\subsection{Huấn luyện tuần tự tham lam và mã giả RVQ}
+
+Trong bài toán VQ thuần túy trên một tập dữ liệu cố định $\mathcal{Z}$, cách huấn luyện kinh điển cho RVQ là \emph{huấn luyện tuần tự từng tầng theo chiến lược tham lam} (greedy stage-wise training)~\cite{juang1982multiple,gersho1992vector}: đặt tập phần dư ban đầu $\mathcal{R}_0 = \mathcal{Z}$; ở tầng $m = 1, \dots, M$, chạy thuật toán LBG/$k$-means (\cref{alg:lbg-kmeans}) trên $\mathcal{R}_{m-1}$ để thu được sổ mã $\mathcal{C}_m$, sau đó tính tập phần dư kế tiếp $\mathcal{R}_m = \{\mathbf{r} - Q_m(\mathbf{r}) : \mathbf{r} \in \mathcal{R}_{m-1}\}$. Phương pháp này đơn giản và nhanh nhưng mang tính tham lam cục bộ: việc chọn $\mathcal{C}_m$ không tính đến tác động lên các tầng sau, do đó có thể kém tối ưu hơn so với tối ưu đồng thời (joint optimization). Trong codec âm thanh mạng neural (trình bày chi tiết ở \cref{sec:rvq-training}), các sổ mã $\{\mathcal{C}_m\}_{m=1}^M$ được cập nhật đồng thời cùng trọng số encoder--decoder trên từng mini-batch để khắc phục đáng kể nhược điểm này.
+
+\Cref{alg:rvq-enc-dec} trình bày mã giả cho cả quá trình mã hóa và giải mã RVQ $M$ tầng (hỗ trợ chọn số tầng hoạt động $M' \le M$).
+
+\begin{algorithm}[t]
+\caption{Mã hóa và giải mã bằng lượng tử hóa vector dư (RVQ)}\label{alg:rvq-enc-dec}
+\KwIn{Vector tiềm ẩn $\mathbf{z} \in \mathbb{R}^D$; tập sổ mã $\{\mathcal{C}_m\}_{m=1}^{M}$ với $\mathcal{C}_m = \{\mathbf{e}_{m,1}, \dots, \mathbf{e}_{m,K}\}$; số tầng sử dụng $M' \in \{1, \dots, M\}$.}
+\KwOut{Chuỗi chỉ số rời rạc $(k_1, \dots, k_{M'})$ và vector tái tạo $\hat{\mathbf{z}}$.}
+\tcp{Quá trình mã hóa (RVQ Encoding)}
+$\mathbf{r} \leftarrow \mathbf{z}$\;
+$\hat{\mathbf{z}} \leftarrow \mathbf{0}_D$\;
+\For{$m \leftarrow 1$ \KwTo $M'$}{
+    $k_m \leftarrow \arg\min_{k \in \{1, \dots, K\}} \|\mathbf{r} - \mathbf{e}_{m,k}\|_2^2$\;
+    $\mathbf{q}_m \leftarrow \mathbf{e}_{m, k_m}$\;
+    $\mathbf{r} \leftarrow \mathbf{r} - \mathbf{q}_m$\;
+    $\hat{\mathbf{z}} \leftarrow \hat{\mathbf{z}} + \mathbf{q}_m$\;
+}
+\tcp{Quá trình giải mã (RVQ Decoding) từ chuỗi chỉ số $(k_1, \dots, k_{M'})$}
+$\hat{\mathbf{z}}_{\mathrm{dec}} \leftarrow \mathbf{0}_D$\;
+\For{$m \leftarrow 1$ \KwTo $M'$}{
+    $\hat{\mathbf{z}}_{\mathrm{dec}} \leftarrow \hat{\mathbf{z}}_{\mathrm{dec}} + \mathbf{e}_{m, k_m}$\;
+}
+\Return $(k_1, \dots, k_{M'})$ và $\hat{\mathbf{z}}_{\mathrm{dec}}$\;
+\end{algorithm}
+
+\subsection{So sánh ngắn gọn với Product VQ và Finite Scalar Quantization (FSQ)}
+
+Bên cạnh RVQ, hai phương pháp rời rạc hóa quan trọng khác thường được đối chiếu trong học biểu diễn và nén tín hiệu là \textbf{lượng tử hóa tích} (Product Vector Quantization -- PQ)~\cite{gersho1992vector,jegou2011product} và \textbf{lượng tử hóa vô hướng hữu hạn} (Finite Scalar Quantization -- FSQ)~\cite{mentzer2024fsq}:
+\begin{itemize}
+    \item \textbf{Product VQ (PQ):} Tách vector $\mathbf{z} \in \mathbb{R}^D$ thành $M$ vector con trực giao $\mathbf{z}^{(1)}, \dots, \mathbf{z}^{(M)} \in \mathbb{R}^{D/M}$ và lượng tử hóa độc lập từng khối con bằng sổ mã riêng kích thước $K$. PQ cũng đạt $B = M \log_2 K$ bit và độ phức tạp $\mathcal{O}(K D)$ thậm chí song song hóa dễ hơn RVQ (không phụ thuộc tuần tự giữa các tầng). Tuy nhiên, PQ giả định các khối con có thể mã hóa độc lập nên bỏ qua tương quan giữa các nhóm chiều khác nhau, và quan trọng hơn là \emph{không có tính phân cấp thô-đến-tinh}: bỏ bớt một khối con sẽ làm mất hoàn toàn thông tin của một phần không gian đặc trưng, khó hỗ trợ co giãn bitrate linh hoạt như RVQ.
+    \item \textbf{Finite Scalar Quantization (FSQ)~\cite{mentzer2024fsq}:} Chiếu $\mathbf{z}$ xuống không gian chiều thấp $d \ll D$ (ví dụ $d = 5$--$8$), nén từng thành phần bằng hàm $\tanh$ vào biên hữu hạn rồi làm tròn trực tiếp về lưới $L_j$ mức nguyên cố định trên mỗi chiều $j$, tạo sổ mã ngầm kích thước $K_{\mathrm{FSQ}} = \prod_{j=1}^d L_j$. FSQ cực kỳ đơn giản vì không cần học sổ mã, không cần commitment loss hay cập nhật EMA và hầu như miễn nhiễm với sụp đổ sổ mã; tuy vậy, lưới cố định kém linh hoạt hơn trong việc thích nghi mật độ phi đều của dữ liệu âm thanh và bản thân FSQ đơn tầng cũng không tự nhiên tạo ra cấu trúc đa bitrate nhúng như RVQ (trừ khi kết hợp thêm cấu trúc phân cấp hoặc nhiều nhánh).
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{So sánh tổng quan giữa RVQ, Product VQ (PQ) và Finite Scalar Quantization (FSQ).}\label{tab:vq-compare}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{3.8cm}@{}}
+\toprule
+\textbf{Tiêu chí} & \textbf{RVQ~\cite{juang1982multiple,zeghidour2021soundstream}} & \textbf{Product VQ~\cite{gersho1992vector,jegou2011product}} & \textbf{FSQ~\cite{mentzer2024fsq}} \\
+\midrule
+Cơ chế phân rã & Tổng tuần tự $M$ phần dư trên toàn bộ $\mathbb{R}^D$ & Ghép nối $M$ không gian con $\mathbb{R}^{D/M}$ độc lập & Chiếu xuống chiều thấp $d$, làm tròn vô hướng từng chiều \\
+Độ phức tạp tìm kiếm & $\mathcal{O}(M K D)$ (tuần tự theo tầng) & $\mathcal{O}(K D)$ (song song hoàn toàn) & $\mathcal{O}(d)$ (không cần tìm láng giềng gần nhất) \\
+Co giãn bitrate & Tự nhiên (thô-đến-tinh, cắt bớt tầng) & Kém (các nhóm chiều bình đẳng) & Không tự nhiên ở dạng đơn tầng \\
+Nguy cơ sụp đổ sổ mã & Có (cần EMA, khởi tạo $k$-means, thay mã chết hoặc chuẩn hóa $L_2$) & Có (trên từng sổ mã con) & Hầu như không (sổ mã lưới cố định) \\
+Phù hợp codec âm thanh & Rất cao (chuẩn công nghiệp hiện nay) & Trung bình (hay dùng trong tìm kiếm vector) & Cao khi ưu tiên huấn luyện đơn giản, cố định bitrate \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%==============================================================================
+\section{Kiến trúc codec âm thanh mạng neural}\label{sec:codec-arch}
+%==============================================================================
+
+Một codec âm thanh mạng neural đầu--cuối điển hình gồm ba mô-đun liên kết chặt chẽ: \textbf{bộ mã hóa} (encoder) $E$, \textbf{bộ lượng tử hóa vector dư} (RVQ) $Q_{\mathrm{RVQ}}$ đặt tại nút thắt tiềm ẩn, và \textbf{bộ giải mã} (decoder) $G$ (\cref{fig:codec-arch}). Phần lớn các codec hiện đại như SoundStream~\cite{zeghidour2021soundstream}, EnCodec~\cite{defossez2022encodec} và DAC~\cite{kumar2023dac} đều kế thừa kiến trúc mạng tích chập 1D đối xứng trên miền dạng sóng từ \textbf{SEANet}~\cite{tagliasacchi2020seanet}.
+
+\begin{figure}[t]\centering\input{figures/fig_codec_arch.tex}\caption{Kiến trúc tổng quát của codec âm thanh mạng neural kiểu SEANet: bộ mã hóa tích chập 1D giảm mẫu theo các bước trượt $S_1,\dots,S_L$ để tạo chuỗi vector tiềm ẩn $\mathbf{z}_t \in \mathbb{R}^D$, khối RVQ $M$ tầng rời rạc hóa thành các chỉ số $(k_{t,1},\dots,k_{t,M})$, và bộ giải mã đối xứng dùng tích chập chuyển vị tái tạo dạng sóng $\hat{x}[n]$.}\label{fig:codec-arch}\end{figure}
+
+\subsection{Bộ mã hóa tích chập 1D (Encoder)}
+
+Bộ mã hóa nhận trực tiếp chuỗi mẫu sóng đầu vào $\mathbf{x} \in \mathbb{R}^{1 \times T}$ ở tần số lấy mẫu $f_s$ và ánh xạ thành chuỗi vector đặc trưng tiềm ẩn $\mathbf{Z} = [\mathbf{z}_1, \dots, \mathbf{z}_{T'}] \in \mathbb{R}^{D \times T'}$ có tốc độ khung thấp hơn nhiều. Cấu trúc tiêu chuẩn kiểu SEANet gồm:
+\begin{enumerate}
+    \item \textbf{Tầng tích chập đầu vào:} Tích chập 1D chiếu từ $1$ kênh âm thanh lên $C$ kênh cơ sở (ví dụ $C = 32$ hoặc $64$).
+    \item \textbf{Chuỗi $L$ khối mã hóa (encoder blocks):} Mỗi khối $l \in \{1, \dots, L\}$ bao gồm các \emph{đơn vị phần dư tích chập giãn} (dilated residual units) nối tiếp với hệ số giãn tăng theo lũy thừa (chẳng hạn $d \in \{1, 3, 9\}$ trong SoundStream/SEANet), giúp mở rộng trường tiếp nhận thời gian (receptive field) nhanh chóng mà không tăng đột biến số tham số, đồng thời ổn định dòng gradient nhờ kết nối tắt (skip connection). Cuối mỗi khối là một tầng tích chập 1D có bước trượt (strided convolution) với bước trượt $S_l$ và kích thước nhân $2 S_l$, vừa giảm chiều dài thời gian đi $S_l$ lần vừa tăng gấp đôi số kênh đặc trưng.
+    \item \textbf{Tầng mô hình hóa ngữ cảnh (tùy chọn) và tầng chiếu đầu ra:} Một số biến thể như EnCodec~\cite{defossez2022encodec} chèn thêm mạng LSTM hai tầng để nắm bắt phụ thuộc dài hạn trước khi chiếu về số chiều nút thắt $D$ bằng một tầng tích chập 1D cuối cùng. Để hỗ trợ truyền phát thời gian thực độ trễ thấp (streaming), toàn bộ các tầng tích chập có thể dùng đệm nhân quả (causal padding), chỉ phụ thuộc vào mẫu hiện tại và quá khứ~\cite{zeghidour2021soundstream,defossez2022encodec}.
+\end{enumerate}
+
+Tổng hệ số giảm mẫu thời gian của bộ mã hóa là tích các bước trượt:
+\begin{equation}\label{eq:total-stride}
+    S = \prod_{l=1}^{L} S_l, \qquad T' = \frac{T}{S}, \qquad f_r = \frac{f_s}{S}.
+\end{equation}
+Ví dụ, với dãy bước trượt kinh điển $(S_1, S_2, S_3, S_4) = (2, 4, 5, 8)$ như trong SoundStream~\cite{zeghidour2021soundstream} và EnCodec~\cite{defossez2022encodec}, ta có tổng hệ số nén thời gian $S = 2 \times 4 \times 5 \times 8 = 320$:
+\begin{itemize}
+    \item Ở tần số lấy mẫu giọng nói $f_s = 16\text{ kHz}$ (phạm vi đề tài), tốc độ khung tiềm ẩn là $f_r = 16\,000 / 320 = 50\text{ khung/s}$, tức mỗi vector $\mathbf{z}_t \in \mathbb{R}^D$ đại diện cho đúng $20\text{ ms}$ âm thanh.
+    \item Ở $f_s = 24\text{ kHz}$ (cấu hình gốc của SoundStream và EnCodec 24 kHz), $f_r = 24\,000 / 320 = 75\text{ khung/s}$ (mỗi khung $13{,}33\text{ ms}$).
+\end{itemize}
+
+\subsection{Hoạt động chi tiết của từng khối}\label{sec:block-detail}
+
+\Cref{fig:soundstream-overview} là sơ đồ tổng thể của SoundStream do chính các tác giả công bố: khi huấn luyện, toàn bộ encoder, RVQ và decoder được tối ưu đồng thời, số tầng $N_q$ được chọn ngẫu nhiên (quantizer dropout); khi suy luận, encoder và RVQ chạy ở phía phát, chỉ dòng bit được truyền đi, decoder chạy ở phía thu. \Cref{fig:soundstream-blocks} mô tả bên trong từng khối. Dưới đây giải thích từng khối làm gì với tín hiệu.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/papers/soundstream_fig2.png}
+\caption{Sơ đồ huấn luyện và suy luận của SoundStream. \emph{Nguồn: Zeghidour và cộng sự~\cite{zeghidour2021soundstream}, Hình~2.}}\label{fig:soundstream-overview}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/papers/soundstream_fig3.png}
+\caption{Cấu trúc chi tiết encoder, decoder, EncoderBlock, DecoderBlock và ResidualUnit của SoundStream ($C$: số kênh cơ sở, $S$: stride, $K$: số chiều nhúng). \emph{Nguồn: Zeghidour và cộng sự~\cite{zeghidour2021soundstream}, Hình~3.}}\label{fig:soundstream-blocks}
+\end{figure}
+
+\paragraph{(1) ResidualUnit: tích chập giãn có kết nối tắt.} Mỗi đơn vị gồm tích chập 1D nhân $k=7$ với hệ số giãn $d$, tiếp theo là tích chập $1\times1$, và cộng với đầu vào qua kết nối tắt:
+\begin{equation}\label{eq:residual-unit}
+  \mathbf{y} = \mathbf{h} + \mathrm{Conv}_{1\times1}\!\big(\sigma(\mathrm{Conv}_{k=7,\,d}(\sigma(\mathbf{h})))\big),
+\end{equation}
+với $\sigma$ là hàm kích hoạt phi tuyến (ELU trong SoundStream). Tích chập giãn lấy mẫu cách nhau $d$ vị trí, nên với cùng số trọng số, ba đơn vị $d = 1, 3, 9$ nhìn được một cửa sổ rất rộng. Với nhân $k$, trường tiếp nhận của ba đơn vị là $1 + (k-1)(1+3+9)$, tức 27 mẫu khi $k = 3$ (\cref{fig:dilation}) và 79 mẫu khi $k = 7$. Kết nối tắt giúp gradient truyền ổn định và cho phép mỗi đơn vị chỉ học ``phần hiệu chỉnh'' của đặc trưng.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/out/fig_dilation.pdf}
+\caption{Trường tiếp nhận của ba tích chập giãn liên tiếp ($d = 1, 3, 9$, minh họa với nhân 3): một đầu ra (đỏ, trên cùng) phụ thuộc vào 27 mẫu đầu vào dù mỗi lớp chỉ có 3 trọng số trên một kênh. Vẽ mới.}\label{fig:dilation}
+\end{figure}
+
+\paragraph{(2) EncoderBlock: giảm tốc độ thời gian, tăng số kênh.} Sau ba ResidualUnit là một tích chập có stride $S$ (nhân $2S$): cứ $S$ bước thời gian chỉ giữ lại một, đồng thời số kênh tăng gấp đôi. Như vậy thông tin ``theo thời gian'' được chuyển dần thành thông tin ``theo kênh''. Với stride $2\cdot4\cdot5\cdot8$, một khung 20\,ms (320 mẫu) biến thành đúng một vector (\cref{fig:downsample}). Tầng tích chập cuối chiếu 512 kênh xuống $D = 64$ chiều: 320 giá trị đầu vào được biểu diễn bằng 64 số thực trước khi lượng tử, đây là bước nén đầu tiên và quyết định ``trần chất lượng'' của codec.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/out/fig_downsample.pdf}
+\caption{Kích thước tensor ứng với một khung 20\,ms khi đi qua encoder cấu hình $C = 32$, stride $2\cdot4\cdot5\cdot8$, $D = 64$: chiều thời gian co lại 320 lần, chiều kênh tăng rồi được chiếu xuống $D$. Vẽ mới.}\label{fig:downsample}
+\end{figure}
+
+\paragraph{(3) RVQ: rời rạc hóa từng vector.} Mỗi $\mathbf{z}_t$ được lượng tử độc lập theo \cref{alg:rvq-enc-dec}: tầng 1 chọn từ mã gần nhất với $\mathbf{z}_t$, các tầng sau lượng tử phần dư. Đây là khối duy nhất làm \emph{mất} thông tin không thể khôi phục; mọi khối khác là phép biến đổi liên tục. Đầu ra truyền đi chỉ là $M$ chỉ số 10 bit cho mỗi 20\,ms.
+
+\paragraph{(4) DecoderBlock: đảo ngược quá trình.} Tích chập chuyển vị với stride $S$ chèn thêm $S-1$ bước thời gian giữa hai vector rồi nội suy có học, sau đó ba ResidualUnit làm mịn kết quả; số kênh giảm một nửa mỗi khối. Decoder không ``giải nén'' chính xác như ZIP mà \emph{tổng hợp} lại một dạng sóng hợp lý từ các vector đã lượng tử; vì vậy chất lượng phụ thuộc mạnh vào việc decoder được huấn luyện để chịu sai số lượng tử (\cref{sec:error-prop}).
+
+\subsection{Nút thắt RVQ và bộ giải mã đối xứng (Decoder)}
+
+Tại từng bước thời gian tiềm ẩn $t = 1, \dots, T'$, khối RVQ $M$ tầng lượng tử hóa độc lập vector $\mathbf{z}_t \in \mathbb{R}^D$ thành $M$ chỉ số rời rạc $(k_{t,1}, \dots, k_{t,M})$ và trả về vector tái tạo $\hat{\mathbf{z}}_t = \sum_{m=1}^{M} \mathbf{e}_{m, k_{t,m}}$. Chuỗi $\hat{\mathbf{Z}} = [\hat{\mathbf{z}}_1, \dots, \hat{\mathbf{z}}_{T'}]$ sau đó đi qua bộ giải mã $G$ có cấu trúc đối xứng gương với bộ mã hóa:
+\begin{itemize}
+    \item Tầng tích chập chiếu từ $D$ kênh lên số kênh lớn nhất của khối giải mã đầu tiên.
+    \item $L$ khối giải mã nối tiếp, mỗi khối bắt đầu bằng một tầng \emph{tích chập chuyển vị 1D} (transposed convolution) với thứ tự bước trượt đảo ngược (ví dụ $8, 5, 4, 2$) để tăng mẫu (upsampling) và giảm một nửa số kênh, theo sau bởi các đơn vị phần dư tích chập giãn tương ứng.
+    \item Tầng tích chập cuối cùng đưa về $1$ kênh dạng sóng (có thể kèm hàm kích hoạt $\tanh$ hoặc không chặn biên tùy chuẩn hóa biên độ) để tạo tín hiệu tái tạo $\hat{\mathbf{x}} \in \mathbb{R}^{1 \times T}$.
+\end{itemize}
+
+\subsection{Công thức tính tốc độ bit (Bitrate)}
+
+Khi mã hóa độ dài cố định mỗi chỉ số bằng $\log_2 K$ bit (với $K$ là lũy thừa của $2$), tốc độ bit danh định của codec được xác định chính xác bởi tích của tốc độ khung, số tầng RVQ và số bit mỗi chỉ số:
+\begin{equation}\label{eq:codec-bitrate}
+    R_b = f_r \cdot M \cdot \log_2 K = \frac{f_s}{S} \cdot M \cdot \log_2 K \quad (\text{bit/s}).
+\end{equation}
+Áp dụng~\cref{eq:codec-bitrate} cho cấu hình mục tiêu của đề tài với $f_s = 16\text{ kHz}$, $S = 320$ ($f_r = 50\text{ khung/s}$) và $K = 1024$ ($\log_2 K = 10\text{ bit/tầng}$), mỗi tầng RVQ đóng góp đúng $50 \times 10 = 500\text{ bit/s} = 0{,}5\text{ kbps}$. Do đó:
+\begin{itemize}
+    \item Với $M = 1$ tầng: $R_b = 50 \times 1 \times 10 = 500\text{ bps} = 0{,}5\text{ kbps}$ (tỷ lệ nén $512\times$ so với PCM 16-bit $256\text{ kbps}$).
+    \item Với $M = 2$ tầng: $R_b = 1{,}0\text{ kbps}$.
+    \item Với $M = 4$ tầng: $R_b = 2{,}0\text{ kbps}$.
+    \item Với $M = 8$ tầng: $R_b = 50 \times 8 \times 10 = 4000\text{ bps} = 4{,}0\text{ kbps}$ (tỷ lệ nén $64\times$ so với PCM 16-bit).
+\end{itemize}
+Công thức~\cref{eq:codec-bitrate} cho thấy rõ ba đòn bẩy thiết kế khi cân bằng chất lượng và độ nén: hệ số giảm mẫu $S$, số tầng $M$, và kích thước sổ mã $K$.
+
+%==============================================================================
+\section{Huấn luyện RVQ trong mạng neural}\label{sec:rvq-training}
+%==============================================================================
+
+Khó khăn lớn nhất khi đặt khối RVQ vào giữa một mạng neural huấn luyện bằng lan truyền ngược (backpropagation) là phép chọn từ mã gần nhất~\cref{eq:rvq-idx} chứa toán tử $\arg\min$, vốn là hàm bậc thang rời rạc không khả vi tại các biên Voronoi và có đạo hàm bằng $\mathbf{0}$ ở mọi điểm bên trong ô Voronoi. Nếu không có cơ chế xử lý chuyên biệt, gradient từ hàm mất mát tái tạo ở đầu ra bộ giải mã sẽ bị triệt tiêu hoàn toàn tại nút thắt RVQ, khiến bộ mã hóa không thể học được. Phần này trình bày sáu kỹ thuật cốt lõi giúp huấn luyện RVQ đầu--cuối ổn định và hiệu quả.
+
+\subsection{Bộ ước lượng truyền thẳng (Straight-Through Estimator -- STE)}
+
+Để khắc phục tính không khả vi của lượng tử hóa, VQ-VAE~\cite{vandenoord2017vqvae} và các codec RVQ áp dụng \emph{bộ ước lượng truyền thẳng} (Straight-Through Estimator -- STE) do Bengio và cộng sự đề xuất~\cite{bengio2013estimating}. Ý tưởng là giữ nguyên giá trị rời rạc $\hat{\mathbf{z}}_t$ ở lượt truyền xuôi (forward pass), nhưng thay thế ma trận Jacobian $\frac{\partial \hat{\mathbf{z}}_t}{\partial \mathbf{z}_t}$ bằng ma trận đơn vị $\mathbf{I}_D$ ở lượt truyền ngược (backward pass), tức sao chép nguyên vẹn gradient từ đầu vào bộ giải mã ngược về đầu ra bộ mã hóa. Trong các thư viện tự động vi phân (bao gồm \texttt{dlarray} của MATLAB), STE được viết gọn dưới dạng biểu thức đại số sử dụng toán tử chặn gradient $\operatorname{sg}(\cdot)$ (xem như hằng số khi lấy đạo hàm):
+\begin{equation}\label{eq:ste-trick}
+    \hat{\mathbf{z}}_t^{\mathrm{STE}} = \mathbf{z}_t + \operatorname{sg}\!\left(\hat{\mathbf{z}}_t - \mathbf{z}_t\right).
+\end{equation}
+Kiểm tra trực tiếp~\cref{eq:ste-trick}:
+\begin{itemize}
+    \item \textbf{Lượt xuôi:} $\hat{\mathbf{z}}_t^{\mathrm{STE}} = \mathbf{z}_t + (\hat{\mathbf{z}}_t - \mathbf{z}_t) = \hat{\mathbf{z}}_t$, do đó bộ giải mã luôn nhận đúng vector đã lượng tử hóa.
+    \item \textbf{Lượt ngược:} Vì $\nabla_{\mathbf{z}_t}\operatorname{sg}(\hat{\mathbf{z}}_t - \mathbf{z}_t) = \mathbf{0}$, ta thu được
+    \begin{equation}\label{eq:ste-grad}
+        \frac{\partial \mathcal{L}_{\mathrm{rec}}}{\partial \mathbf{z}_t} = \frac{\partial \mathcal{L}_{\mathrm{rec}}}{\partial \hat{\mathbf{z}}_t^{\mathrm{STE}}} \cdot \frac{\partial \hat{\mathbf{z}}_t^{\mathrm{STE}}}{\partial \mathbf{z}_t} = \frac{\partial \mathcal{L}_{\mathrm{rec}}}{\partial \hat{\mathbf{z}}_t}.
+    \end{equation}
+\end{itemize}
+Về mặt trực giác, xấp xỉ~\cref{eq:ste-grad} có ý nghĩa vì $\mathbf{z}_t$ và $\hat{\mathbf{z}}_t$ cùng nằm trong không gian $\mathbb{R}^D$ và ở gần nhau: hướng giảm hàm mất mát tại $\hat{\mathbf{z}}_t$ cũng chỉ dẫn hướng mà đầu ra bộ mã hóa $\mathbf{z}_t$ nên dịch chuyển để lần sau rơi vào vùng không gian biểu diễn tốt hơn. \Cref{fig:ste} minh họa rõ sự tách biệt giữa đường đi dữ liệu lượt xuôi và đường đi gradient lượt ngược qua nút thắt STE.
+
+\begin{figure}[t]\centering\input{figures/fig_ste.tex}\caption{Minh họa cơ chế truyền thẳng gradient (Straight-Through Estimator -- STE): ở lượt xuôi (nét liền), $\mathbf{z}_t$ đi qua khối lượng tử hóa RVQ thành $\hat{\mathbf{z}}_t$; ở lượt ngược (nét đứt), gradient $\nabla_{\hat{\mathbf{z}}_t}\mathcal{L}$ đi tắt bỏ qua toán tử $\arg\min$ về thẳng bộ mã hóa, trong khi sổ mã được cập nhật qua hàm mất mát VQ hoặc EMA.}\label{fig:ste}\end{figure}
+
+\subsection{Hàm mất mát sổ mã và hàm mất mát cam kết (Commitment Loss)}
+
+Vì STE bỏ qua nhánh sổ mã trong đạo hàm của $\mathcal{L}_{\mathrm{rec}}$, các từ mã $\mathbf{e}_{m,k}$ không nhận được tín hiệu cập nhật trực tiếp từ hàm mất mát tái tạo. Đồng thời, nếu đầu ra $\mathbf{z}_t$ của bộ mã hóa tăng biên độ không kiểm soát và trôi xa khỏi sổ mã, xấp xỉ STE sẽ trở nên sai lệch nghiêm trọng. Để giải quyết đồng thời hai vấn đề này, VQ-VAE~\cite{vandenoord2017vqvae} bổ sung hàm mất mát lượng tử hóa, khi mở rộng cho RVQ $M$ tầng có dạng:
+\begin{equation}\label{eq:vq-loss}
+    \mathcal{L}_{\mathrm{VQ}} = \frac{1}{T'} \sum_{t=1}^{T'} \sum_{m=1}^{M} \Big( \underbrace{\left\| \operatorname{sg}(\mathbf{r}_{t,m-1}) - \mathbf{q}_{t,m} \right\|_2^2}_{\text{Codebook loss } \mathcal{L}_{\mathrm{cb}}} + \beta \underbrace{\left\| \mathbf{r}_{t,m-1} - \operatorname{sg}(\mathbf{q}_{t,m}) \right\|_2^2}_{\text{Commitment loss } \mathcal{L}_{\mathrm{cmt}}} \Big).
+\end{equation}
+Hai thành phần trong~\cref{eq:vq-loss} có vai trò đối xứng nhưng tác động lên hai tập tham số khác nhau:
+\begin{itemize}
+    \item \textbf{Hàm mất mát sổ mã ($\mathcal{L}_{\mathrm{cb}}$):} Chặn gradient ở phần dư $\mathbf{r}_{t,m-1}$, chỉ truyền gradient vào các từ mã $\mathbf{q}_{t,m} = \mathbf{e}_{m, k_{t,m}}$ nhằm kéo từng từ mã tiến gần về trọng tâm các vector phần dư được gán cho nó.
+    \item \textbf{Hàm mất mát cam kết ($\mathcal{L}_{\mathrm{cmt}}$):} Chặn gradient ở từ mã $\mathbf{q}_{t,m}$, chỉ truyền gradient ngược về bộ mã hóa với trọng số $\beta > 0$ (thường chọn $\beta = 0{,}25$~\cite{vandenoord2017vqvae,kumar2023dac}), buộc đầu ra bộ mã hóa ``cam kết'' bám sát sổ mã đã chọn và không biến thiên quá nhanh so với tốc độ thích nghi của sổ mã.
+\end{itemize}
+
+\subsection{Cập nhật sổ mã bằng trung bình trượt hàm mũ (EMA)}
+
+Thay vì tối ưu thành phần $\mathcal{L}_{\mathrm{cb}}$ bằng giảm gradient (vốn dễ chậm hội tụ và nhạy với tốc độ học), Razavi và cộng sự~\cite{razavi2019vqvae2} cùng SoundStream~\cite{zeghidour2021soundstream} và EnCodec~\cite{defossez2022encodec} cập nhật trực tiếp sổ mã bằng \emph{trung bình trượt hàm mũ} (Exponential Moving Average -- EMA), thực chất là phiên bản trực tuyến theo mini-batch của điều kiện trọng tâm Lloyd~\cref{eq:centroid-cond}.
+
+Với mỗi tầng $m \in \{1, \dots, M\}$ và mỗi từ mã $k \in \{1, \dots, K\}$, ta duy trì hai biến trạng thái: số đếm mượt $N_{m,k}^{(\tau)} \in \mathbb{R}_{\ge 0}$ và tổng vector mượt $\mathbf{m}_{m,k}^{(\tau)} \in \mathbb{R}^D$. Tại bước huấn luyện $\tau$, gọi $\mathcal{B}_{m,k}^{(\tau)}$ là tập tất cả các vector phần dư trong mini-batch hiện tại được gán vào từ mã $(m, k)$ và $n_{m,k}^{(\tau)} = |\mathcal{B}_{m,k}^{(\tau)}|$. Với hệ số suy giảm $\gamma \in (0, 1)$ (thường chọn $\gamma = 0{,}99$~\cite{zeghidour2021soundstream,defossez2022encodec}), quy tắc cập nhật EMA là:
+\begin{align}
+    N_{m,k}^{(\tau)} &= \gamma N_{m,k}^{(\tau-1)} + (1 - \gamma) \, n_{m,k}^{(\tau)}, \label{eq:ema-n} \\
+    \mathbf{m}_{m,k}^{(\tau)} &= \gamma \mathbf{m}_{m,k}^{(\tau-1)} + (1 - \gamma) \sum_{\mathbf{r} \in \mathcal{B}_{m,k}^{(\tau)}} \mathbf{r}. \label{eq:ema-m}
+\end{align}
+Để tránh chia cho $0$ khi $N_{m,k}^{(\tau)}$ rất nhỏ, áp dụng kỹ thuật làm mượt Laplace (Laplace smoothing) với hằng số nhỏ $\varepsilon$ (ví dụ $\varepsilon = 10^{-5}$) và tổng số đếm của tầng $N_m^{(\tau)} = \sum_{j=1}^K N_{m,j}^{(\tau)}$:
+\begin{equation}\label{eq:ema-laplace}
+    \tilde{N}_{m,k}^{(\tau)} = \frac{N_{m,k}^{(\tau)} + \varepsilon}{N_m^{(\tau)} + K\varepsilon} \, N_m^{(\tau)}, \qquad \mathbf{e}_{m,k}^{(\tau)} = \frac{\mathbf{m}_{m,k}^{(\tau)}}{\tilde{N}_{m,k}^{(\tau)}}.
+\end{equation}
+Khi sử dụng cập nhật EMA~\cref{eq:ema-n}--\cref{eq:ema-laplace}, thành phần $\mathcal{L}_{\mathrm{cb}}$ trong~\cref{eq:vq-loss} được loại bỏ và chỉ giữ lại hàm mất mát cam kết $\beta \mathcal{L}_{\mathrm{cmt}}$ để huấn luyện bộ mã hóa. Cập nhật EMA giúp từ mã thích nghi nhanh hơn với sự thay đổi phân bố đầu ra encoder và không phụ thuộc vào bộ tối ưu Adam của phần mạng còn lại.
+
+\subsection{Khởi tạo sổ mã bằng $k$-means và thay thế từ mã ``chết''}
+
+Một hiện tượng thất bại phổ biến khi huấn luyện VQ/RVQ trong mạng neural là \textbf{sụp đổ sổ mã} (codebook collapse): chỉ một tỷ lệ nhỏ từ mã liên tục được chọn và cập nhật, trong khi phần lớn từ mã còn lại nằm ngoài miền phân bố thực tế của $\mathbf{r}_{m-1}$, không bao giờ nhận được gán cụm và trở thành các \emph{từ mã chết} (dead codes), làm lãng phí dung lượng biểu diễn và giảm mạnh bitrate hiệu dụng. Để khắc phục, SoundStream~\cite{zeghidour2021soundstream} và EnCodec~\cite{defossez2022encodec} kết hợp hai cơ chế bổ trợ:
+\begin{enumerate}
+    \item \textbf{Khởi tạo sổ mã bằng $k$-means trên batch đầu tiên:} Thay vì khởi tạo ngẫu nhiên theo phân bố chuẩn dễ lệch xa phân bố đầu ra ban đầu của encoder, tại bước huấn luyện đầu tiên ($\tau = 1$), thuật toán chạy một số vòng lặp $k$-means (hoặc $k$-means++) trên chính các vector phần dư của mini-batch đầu tiên (lần lượt từ tầng $1$ đến tầng $M$) để đặt ngay các từ mã vào giữa đám mây dữ liệu.
+    \item \textbf{Thay thế từ mã chết (dead code replacement / expiration):} Trong suốt quá trình huấn luyện, hệ thống theo dõi tần suất sử dụng mượt $N_{m,k}^{(\tau)}$ (hoặc số bước liên tiếp từ mã không được chọn). Nếu một từ mã rơi xuống dưới ngưỡng $\theta_{\mathrm{dead}}$ (chẳng hạn $N_{m,k}^{(\tau)} < 2$ trong EnCodec~\cite{defossez2022encodec}, hoặc không được dùng qua nhiều bước như trong SoundStream~\cite{zeghidour2021soundstream}), nó được ``hồi sinh'' bằng cách gán lại bằng một vector phần dư $\mathbf{r}_{m-1}$ lấy mẫu ngẫu nhiên từ mini-batch hiện tại (đồng thời đặt lại trạng thái EMA tương ứng).
+\end{enumerate}
+Ngoài cơ chế EMA + thay thế mã chết, DAC~\cite{kumar2023dac} đề xuất một cách tiếp cận hình học khác rất hiệu quả: \textbf{mã phân rã chiều thấp kết hợp chuẩn hóa $L_2$} (factorized and $L_2$-normalized codes). Cụ thể, trước khi tìm láng giềng gần nhất, vector phần dư chiều cao ($D = 1024$) được chiếu tuyến tính xuống không gian chiều thấp ($d_{\mathrm{code}} = 8$) và cả vector chiếu lẫn từ mã đều được chuẩn hóa về siêu cầu đơn vị ($\|\cdot\|_2 = 1$), biến khoảng cách Euclid thành độ tương đồng cosin và giúp tỷ lệ sử dụng sổ mã đạt gần $100\%$ ngay cả khi học sổ mã thuần bằng gradient descent. \Cref{fig:dac-entropy} (lấy từ bài báo DAC) cho thấy hiện tượng này bằng số liệu: entropy chỉ số của EnCodec giảm dần ở các codebook sâu (tức nhiều từ mã ít được dùng), trong khi cách lượng tử cải tiến của DAC giữ entropy gần mức tối đa $\log_2 1024 = 10$ bit ở mọi tầng.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.55\linewidth]{figures/papers/dac_fig1.png}
+\caption{Entropy chỉ số của từng codebook trên tập kiểm thử lớn: EnCodec (xanh lá) so với lượng tử cải tiến của DAC. Entropy càng gần 10 bit thì codebook càng được dùng đều. \emph{Nguồn: Kumar và cộng sự~\cite{kumar2023dac}, Hình~1.}}\label{fig:dac-entropy}
+\end{figure}
+
+\subsection{Loại bỏ ngẫu nhiên tầng lượng tử (Quantizer Dropout)}
+
+Nếu huấn luyện mô hình luôn dùng đủ $M$ tầng lượng tử hóa, bộ giải mã sẽ phụ thuộc vào toàn bộ $M$ tầng và chất lượng sụp đổ mạnh khi cắt bớt xuống $M' < M$ tầng lúc suy luận. Để một mô hình duy nhất hoạt động tối ưu trên cả dải bitrate (ví dụ $0{,}5$--$4\text{ kbps}$), SoundStream~\cite{zeghidour2021soundstream} đề xuất kỹ thuật \textbf{quantizer dropout} (structured dropout): với mỗi mẫu âm thanh trong mini-batch, lấy mẫu ngẫu nhiên đồng đều số tầng hoạt động
+\begin{equation}\label{eq:q-dropout}
+    n_q \sim \mathcal{U}\{1, 2, \dots, M\},
+\end{equation}
+và chỉ cộng dồn $n_q$ tầng đầu tiên để truyền vào bộ giải mã:
+\begin{equation}\label{eq:q-dropout-sum}
+    \hat{\mathbf{z}}_t = \sum_{m=1}^{n_q} \mathbf{q}_{t,m}.
+\end{equation}
+Về mặt lý thuyết thông tin, vì tầng $m=1$ xuất hiện trong mọi mẫu huấn luyện ($100\%$), tầng $m=2$ xuất hiện với xác suất $(M-1)/M$, ..., còn tầng $m=M$ chỉ xuất hiện với xác suất $1/M$, mạng neural buộc phải dồn những thông tin quan trọng nhất về mặt cảm nhận (đường bao năng lượng, cao độ, ngữ âm chính) vào các tầng sớm nhất, trong khi các tầng muộn đảm nhiệm phần dư chi tiết tinh. Lưu ý rằng trong DAC~\cite{kumar2023dac}, các tác giả chỉ ra rằng áp dụng quantizer dropout với xác suất $100\%$ đôi khi làm giảm nhẹ chất lượng ở bitrate cực đại ($M$ tầng), nên đề xuất chỉ kích hoạt dropout trên một tỷ lệ mẫu nhất định (ví dụ $50\%$ số mẫu trong batch), còn các mẫu còn lại luôn dùng đủ $M$ tầng. \Cref{fig:dac-dropout} minh họa đánh đổi này: không dùng dropout ($p = 0$) thì chất lượng ở bitrate thấp rất kém; $p = 1$ cho bitrate thấp tốt nhưng kém hơn một chút ở bitrate cao; $p = 0{,}5$ cân bằng cả hai.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.5\linewidth]{figures/papers/dac_fig2.png}
+\caption{Ảnh hưởng của xác suất quantizer dropout tới mel loss theo bitrate (thấp hơn là tốt hơn). \emph{Nguồn: Kumar và cộng sự~\cite{kumar2023dac}, Hình~2.}}\label{fig:dac-dropout}
+\end{figure}
+
+%==============================================================================
+\section{Lý thuyết lan truyền sai số lượng tử qua decoder}\label{sec:error-prop}
+%==============================================================================
+
+Khối RVQ là nơi duy nhất trong codec làm mất thông tin. Sai số của nó là phần dư sau tầng cuối, $\mathbf{r} \triangleq \mathbf{r}_M = \mathbf{z} - \hat{\mathbf{z}}$~\cref{eq:rvq-err}. Decoder không nhận $\mathbf{z}$ mà nhận $\hat{\mathbf{z}} = \mathbf{z} - \mathbf{r}$, nên $\mathbf{r}$ đi vào decoder như một nhiễu đầu vào (\cref{fig:error-prop}). Mục này trả lời ba câu hỏi: (i) nhiễu đó được decoder khuếch đại hay nén lại thế nào; (ii) SNR đầu ra phụ thuộc vào những đại lượng nào; (iii) decoder ``tốt nhất'' xử lý nhiễu đó ra sao và cái giá phải trả là gì. Kết quả thực nghiệm kiểm chứng từng dự đoán được trình bày ở \cref{sec:exp-decoder}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/out/fig_error_prop.pdf}
+\caption{Sai số lượng tử $\mathbf{r}_M$ đi vào decoder và tách thành hai thành phần ở đầu ra. Vẽ mới.}\label{fig:error-prop}
+\end{figure}
+
+\subsection{Mô hình nhiễu cộng và tính chất của phần dư}
+
+Từ công trình kinh điển của Bennett~\cite{bennett1948spectra}, sai số lượng tử thường được mô hình hóa như một nhiễu cộng: $\hat{\mathbf{z}} = \mathbf{z} - \mathbf{r}$. Với VQ thỏa điều kiện trọng tâm~\cref{eq:centroid-cond}, ta có $\mathbb{E}[\mathbf{z} \mid \hat{\mathbf{z}}] = \hat{\mathbf{z}}$, suy ra hai tính chất chính xác (không cần giả thiết tốc độ cao):
+\begin{equation}\label{eq:vq-orth}
+  \mathbb{E}\big[\mathbf{r}^{\top}\hat{\mathbf{z}}\big] = 0, \qquad
+  \mathbb{E}\|\mathbf{z}\|^2 = \mathbb{E}\|\hat{\mathbf{z}}\|^2 + \mathbb{E}\|\mathbf{r}\|^2 .
+\end{equation}
+Nghĩa là sai số \emph{không tương quan với đầu ra của bộ lượng tử} (nhưng tương quan với đầu vào $\mathbf{z}$), và năng lượng của $\hat{\mathbf{z}}$ luôn nhỏ hơn năng lượng của $\mathbf{z}$ đúng bằng năng lượng sai số: lượng tử hóa tối ưu ``co'' tín hiệu về phía trọng tâm. Với RVQ huấn luyện tham lam, tính chất này đúng cho từng tầng (mỗi tầng là một VQ tối ưu trên phần dư của tầng trước). Ở tốc độ cao, $\mathbf{r}$ phân bố gần đều trong ô Voronoi, có công suất tỉ lệ $2^{-2R}$ theo~\cref{eq:rvq-rate-per-sample}. Tuy nhiên, Gray và Neuhoff~\cite{gray1998quantization} nhấn mạnh rằng mô hình nhiễu cộng độc lập chỉ là xấp xỉ ở tốc độ cao: sai số lượng tử thực chất là một hàm tất định của tín hiệu, và ở tốc độ thấp (lượng tử thô) nó tương quan mạnh với tín hiệu. Với RVQ, điều này ứng với 1--2 tầng đầu, nơi các xấp xỉ dưới đây kém chính xác nhất.
+
+\subsection{Lan truyền qua decoder phi tuyến: ma trận độ nhạy}
+
+Gọi $G$ là decoder, $\mathbf{J}(\mathbf{z}) = \partial G/\partial\mathbf{z} \in \mathbb{R}^{T\times D}$ là ma trận Jacobian. Khai triển Taylor bậc hai:
+\begin{equation}\label{eq:err-taylor2}
+  G(\mathbf{z}) - G(\hat{\mathbf{z}}) = \mathbf{J}(\mathbf{z})\,\mathbf{r} - \tfrac12\,\mathbf{r}^{\top}\nabla^2 G(\mathbf{z})\,\mathbf{r} + O(\|\mathbf{r}\|^3).
+\end{equation}
+Khi $\mathbf{r}$ nhỏ (nhiều tầng RVQ), bỏ số hạng bậc hai, năng lượng lỗi ở đầu ra do lượng tử là
+\begin{equation}\label{eq:weighted-distortion}
+  D_{q,\mathrm{ra}} \triangleq \mathbb{E}\big\|G(\mathbf{z}) - G(\hat{\mathbf{z}})\big\|^2 \approx \mathbb{E}\big[\mathbf{r}^{\top}\mathbf{M}(\mathbf{z})\,\mathbf{r}\big], \qquad \mathbf{M}(\mathbf{z}) = \mathbf{J}(\mathbf{z})^{\top}\mathbf{J}(\mathbf{z}).
+\end{equation}
+Đây chính là \emph{méo có trọng số theo ma trận độ nhạy} (sensitivity matrix) đã được nghiên cứu từ thời lượng tử hóa tham số LPC trong mã hóa tiếng nói: Gardner và Rao~\cite{gardner1995theoretical} chỉ ra rằng méo phổ (một hàm phi tuyến của tham số LPC) ở tốc độ cao xấp xỉ một dạng toàn phương $\mathbf{e}^{\top}\mathbf{W}(\mathbf{x})\mathbf{e}$ của sai số tham số; Linder, Zamir và Zeger~\cite{linder1999high} tổng quát hóa cho các độ đo méo ``không phải hiệu'' bất kỳ. Trong codec neural, $\mathbf{M}(\mathbf{z})$ đóng đúng vai trò đó: nó cho biết sai số theo hướng nào trong không gian ẩn thì ``đắt'' ở đầu ra.
+
+Nếu $\mathbf{r}$ gần như độc lập với $\mathbf{z}$, với hiệp phương sai $\boldsymbol{\Sigma}_r$ và $\bar{\mathbf{M}} = \mathbb{E}[\mathbf{M}(\mathbf{z})]$:
+\begin{equation}\label{eq:trace-bound}
+  D_{q,\mathrm{ra}} \approx \operatorname{tr}\big(\bar{\mathbf{M}}\,\boldsymbol{\Sigma}_r\big), \qquad
+  \lambda_{\min}(\bar{\mathbf{M}})\,\mathbb{E}\|\mathbf{r}\|^2 \;\le\; D_{q,\mathrm{ra}} \;\le\; \lambda_{\max}(\bar{\mathbf{M}})\,\mathbb{E}\|\mathbf{r}\|^2 .
+\end{equation}
+Định nghĩa \emph{độ lợi của decoder trên sai số} $g = D_{q,\mathrm{ra}}/\mathbb{E}\|\mathbf{r}\|^2$. Hai sai số có cùng năng lượng có thể gây lỗi đầu ra khác nhau tới $\lambda_{\max}/\lambda_{\min}$ lần, tùy chúng nằm theo các vector riêng nào của $\bar{\mathbf{M}}$. Hệ quả: so sánh hai bộ lượng tử chỉ bằng SQNR trong không gian ẩn là chưa đủ; cần biết phân bố năng lượng của $\mathbf{r}$ theo các hướng nhạy.
+
+\subsection{SNR đầu ra: trần autoencoder và đóng góp của lượng tử}
+
+Sai số đầu ra tách đúng thành hai phần: $\mathbf{x} - \hat{\mathbf{x}} = \mathbf{e}_{\mathrm{AE}} + \mathbf{e}_q$, với $\mathbf{e}_{\mathrm{AE}} = \mathbf{x} - G(\mathbf{z})$ (lỗi khi không lượng tử) và $\mathbf{e}_q = G(\mathbf{z}) - G(\hat{\mathbf{z}})$. Do đó
+\begin{equation}\label{eq:snr-combine-full}
+  \frac{1}{\mathrm{SNR}_{\mathrm{ra}}} = \frac{1}{\mathrm{SNR}_{\mathrm{AE}}} + \frac{1}{\mathrm{SNR}_{q}} + \frac{2\rho}{\sqrt{\mathrm{SNR}_{\mathrm{AE}}\,\mathrm{SNR}_{q}}},
+  \qquad \rho = \frac{\mathbb{E}[\mathbf{e}_{\mathrm{AE}}^{\top}\mathbf{e}_q]}{\sqrt{\mathbb{E}\|\mathbf{e}_{\mathrm{AE}}\|^2\,\mathbb{E}\|\mathbf{e}_q\|^2}},
+\end{equation}
+với SNR ở thang tuyến tính. Khi $\rho \approx 0$ ta được công thức~\cref{eq:snr-combine}. Thay $D_{q,\mathrm{ra}} = g\,\mathbb{E}\|\mathbf{r}\|^2$ vào, đóng góp của lượng tử (theo dB) là
+\begin{equation}\label{eq:snrq-db}
+  \mathrm{SNR}_{q} = \mathrm{SQNR}_{\text{ẩn}} + 10\log_{10}\frac{\mathbb{E}\|\mathbf{x}\|^2}{\mathbb{E}\|\mathbf{z}\|^2} - 10\log_{10} g ,
+\end{equation}
+trong đó $\mathrm{SQNR}_{\text{ẩn}}$ tuân theo quy luật số bit~\cref{eq:rvq-rate-per-sample} trong không gian ẩn. Từ~\cref{eq:snr-combine-full,eq:snrq-db} rút ra ba dự đoán kiểm chứng được: (a) khi thêm tầng, $\mathrm{SNR}_q$ tăng cùng nhịp với SQNR ẩn (decoder chỉ dịch đường cong một hằng số $-10\log_{10}g$ khi tuyến tính hóa còn đúng); (b) $\mathrm{SNR}_{\mathrm{ra}}$ bão hòa tại trần $\mathrm{SNR}_{\mathrm{AE}}$, nên khi $\mathrm{SNR}_q \gg \mathrm{SNR}_{\mathrm{AE}}$ thêm tầng là lãng phí bit; (c) ở bitrate thấp ($\mathbf{r}$ lớn), số hạng bậc hai trong~\cref{eq:err-taylor2} không còn nhỏ và dự đoán tuyến tính bắt đầu sai.
+
+\subsection{Bộ mã hóa không khớp với decoder: phân tích bằng tổng hợp}
+
+Bộ mã hóa RVQ chọn từ mã gần nhất trong không gian ẩn, tức tối thiểu $\|\mathbf{r}\|^2$, trong khi điều thực sự cần tối thiểu là $\|\mathbf{x} - G(\hat{\mathbf{z}})\|^2$, hay xấp xỉ $\mathbf{r}^{\top}\mathbf{M}(\mathbf{z})\mathbf{r}$ theo~\cref{eq:weighted-distortion}. Hai tiêu chí chỉ trùng nhau khi $\mathbf{M}$ tỉ lệ với ma trận đơn vị. Mã hóa tiếng nói cổ điển đã giải quyết đúng vấn đề này theo hai cách: \emph{lượng tử có trọng số} (weighted VQ của tham số LSF~\cite{paliwal1993efficient}) và \emph{phân tích bằng tổng hợp} (analysis-by-synthesis) của CELP~\cite{schroeder1985celp}, trong đó bộ mã hóa thử từng từ mã qua bộ lọc tổng hợp (chính là ``decoder'') và chọn từ mã cho sai số đầu ra nhỏ nhất. Áp vào RVQ: ở tầng $m$, chọn
+\begin{equation}\label{eq:abs}
+  k_m = \arg\min_{k} \big\|\mathbf{x} - G\big(\hat{\mathbf{z}}^{(m-1)} + \mathbf{e}_{m,k}\big)\big\|^2,
+\end{equation}
+đổi lại chi phí tính toán tăng $K$ lần (mỗi từ mã cần một lần chạy decoder). Dự đoán: SQNR ẩn của cách chọn này \emph{thấp hơn} (vì không tối thiểu $\|\mathbf{r}\|$) nhưng SNR đầu ra \emph{cao hơn}.
+
+\subsection{Decoder tối ưu và hiện tượng làm mượt}
+
+Khi decoder được huấn luyện trực tiếp trên $\hat{\mathbf{z}}$ (lượt xuôi của STE luôn dùng giá trị đã lượng tử~\cite{vandenoord2017vqvae}) với hàm mất mát bình phương, decoder tối ưu là kỳ vọng có điều kiện:
+\begin{equation}\label{eq:decoder-mmse}
+  G^\star(\hat{\mathbf{z}}) = \mathbb{E}\big[\mathbf{x} \mid \hat{\mathbf{z}}\big].
+\end{equation}
+Decoder này không ``đảo ngược'' encoder mà dự đoán âm thanh trung bình của mọi tín hiệu rơi vào cùng một ô lượng tử, nên tự bù được phần sai số có thể đoán trước. Nguyên lý trực giao của bộ ước lượng MMSE cho $\mathbb{E}[(\mathbf{x} - G^\star)^{\top}G^\star] = 0$, suy ra một hệ thức \emph{chính xác}:
+\begin{equation}\label{eq:mmse-energy}
+  \mathbb{E}\|G^\star(\hat{\mathbf{z}})\|^2 = \mathbb{E}\|\mathbf{x}\|^2 - D_{\mathrm{MMSE}}
+  \;\;\Longrightarrow\;\;
+  \frac{\mathbb{E}\|\hat{\mathbf{x}}\|^2}{\mathbb{E}\|\mathbf{x}\|^2} = 1 - \frac{1}{\mathrm{SNR}_{\mathrm{ra}}} .
+\end{equation}
+Đầu ra của decoder MMSE luôn \emph{yếu hơn} tín hiệu gốc, đúng bằng năng lượng lỗi: ở $\mathrm{SNR}_{\mathrm{ra}} = 10$\,dB năng lượng hụt $0{,}46$\,dB, nhưng ở 3\,dB hụt tới 3\,dB. Phần bị mất là phần không đoán được từ $\hat{\mathbf{z}}$, chủ yếu là chi tiết tần số cao và pha, nên âm thanh nghe đục và mượt. Đây là giải thích định lượng cho nhận xét ``âm bị làm mờ ở bitrate thấp''.
+
+\subsection{Đánh đổi méo -- cảm nhận và vai trò của GAN}
+
+Blau và Michaeli~\cite{blau2018perception} chứng minh rằng với mọi độ đo méo, không thể đồng thời đạt méo nhỏ nhất và làm cho phân bố đầu ra trùng phân bố tín hiệu thật: decoder MMSE~\cref{eq:decoder-mmse} có méo nhỏ nhất nhưng đầu ra ``mờ'', lệch khỏi phân bố âm thanh tự nhiên. Cái giá của độ chân thực có thể tính trực tiếp cho MSE. Xét decoder \emph{lấy mẫu hậu nghiệm} $\tilde{\mathbf{x}} \sim p(\mathbf{x} \mid \hat{\mathbf{z}})$: phân bố đầu ra trùng hoàn toàn phân bố thật. Vì $\mathbf{x}$ và $\tilde{\mathbf{x}}$ độc lập, cùng phân bố khi biết $\hat{\mathbf{z}}$, với trung bình chung $\boldsymbol{\mu} = \mathbb{E}[\mathbf{x}\mid\hat{\mathbf{z}}]$:
+\begin{equation}\label{eq:perception-cost}
+  \mathbb{E}\|\mathbf{x} - \tilde{\mathbf{x}}\|^2 = \mathbb{E}\|\mathbf{x} - \boldsymbol{\mu}\|^2 + \mathbb{E}\|\tilde{\mathbf{x}} - \boldsymbol{\mu}\|^2 = 2\,D_{\mathrm{MMSE}}
+  \;\;\Longleftrightarrow\;\; \mathrm{SNR}_{\text{chân thực}} \approx \mathrm{SNR}_{\mathrm{MMSE}} - 3{,}01\ \text{dB}
+\end{equation}
+(xấp xỉ cuối đúng khi SNR đủ lớn). Ở mức lý thuyết tốc độ--méo, Blau và Michaeli~\cite{blau2019rethinking} chứng minh với MSE: $R(D, 0) \le R(\tfrac{1}{2}D, \infty)$, tức đạt độ chân thực hoàn hảo tốn không quá gấp đôi méo ở cùng bitrate; Yan và cộng sự~\cite{yan2021perceptual} chỉ ra hệ số 2 này là chính xác với nguồn dừng không nhớ, và encoder tối ưu theo MSE cũng là encoder tối ưu cho bài toán có ràng buộc cảm nhận, chỉ cần thay decoder. Đây là cơ sở lý thuyết cho việc SoundStream, EnCodec và DAC giữ nguyên encoder--RVQ nhưng huấn luyện decoder thêm với discriminator: chấp nhận SNR dạng sóng giảm khoảng 3\,dB để đổi lấy âm thanh sắc nét, không bị làm mượt như~\cref{eq:mmse-energy}.
+
+\subsection{Huấn luyện với lượng tử thật hay nhiễu thay thế}
+
+Một cách khác để decoder ``quen'' với sai số là thay lượng tử bằng nhiễu cộng khi huấn luyện: Ballé và cộng sự~\cite{balle2017end} dùng nhiễu đều $\mathcal{U}(-\tfrac12, \tfrac12)$ thay cho phép làm tròn; Agustsson và cộng sự~\cite{agustsson2017soft} dùng lượng tử ``mềm'' chuyển dần sang ``cứng''. Agustsson và Theis~\cite{agustsson2020universally} chỉ ra nhược điểm của cách thay nhiễu: lúc huấn luyện decoder thấy nhiễu liên tục nhưng lúc dùng lại nhận giá trị đã làm tròn (lệch huấn luyện--kiểm thử), và đề xuất lượng tử phổ quát (dithered) để hai phân bố trùng nhau. Các codec RVQ thì cho decoder thấy sai số \emph{thật} qua STE, cộng với quantizer dropout~\cite{zeghidour2021soundstream} để decoder gặp đủ mọi mức sai số từ 1 đến $M$ tầng; SoundStream báo cáo mô hình co giãn này gần như không kém các mô hình huấn luyện riêng cho từng bitrate, còn cắt tầng ở mô hình không dùng dropout làm chất lượng giảm mạnh. Theo~\cref{eq:trace-bound}, điều quan trọng là cấu trúc hiệp phương sai của sai số chứ không chỉ năng lượng của nó, nên nhiễu thay thế chỉ tốt khi nó có cùng cấu trúc với sai số thật. DAC~\cite{kumar2023dac} còn cho thấy một đánh đổi khác: dropout với xác suất 1 giúp bitrate thấp nhưng làm giảm chất lượng ở bitrate cao (\cref{fig:dac-dropout}), vì một decoder phải phục vụ nhiều phân bố sai số khác nhau.
+
+\subsection{Tổng hợp: các công trình nói gì}
+
+\Cref{tab:lit-decoder} tóm tắt các kết quả từ tài liệu liên quan trực tiếp tới câu hỏi ``sai số RVQ đi vào decoder ảnh hưởng thế nào''.
+
+\begin{table}[t]
+\centering
+\caption{Các kết quả trong tài liệu về sai số lượng tử đi vào decoder.}\label{tab:lit-decoder}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{6.4cm}>{\raggedright\arraybackslash}p{4.6cm}@{}}
+\toprule
+\textbf{Nguồn} & \textbf{Kết quả chính} & \textbf{Hệ quả cho codec RVQ} \\
+\midrule
+Bennett~\cite{bennett1948spectra}; Gray \& Neuhoff~\cite{gray1998quantization} & Sai số lượng tử $\approx$ nhiễu cộng, công suất $\propto 2^{-2R}$; chỉ đúng ở tốc độ cao, sai ở tốc độ thấp & Mô hình nhiễu chỉ tin được khi có nhiều tầng \\
+Gersho \& Gray~\cite{gersho1992vector} & Điều kiện trọng tâm $\Rightarrow$ sai số trực giao với đầu ra lượng tử & $\mathbb{E}\|\hat{\mathbf{z}}\|^2 = \mathbb{E}\|\mathbf{z}\|^2 - \mathbb{E}\|\mathbf{r}\|^2$ \\
+Gardner \& Rao~\cite{gardner1995theoretical}; Linder et al.~\cite{linder1999high} & Méo sau biến đổi phi tuyến $\approx \mathbf{e}^{\top}\mathbf{W}(\mathbf{x})\mathbf{e}$ (ma trận độ nhạy) & Lỗi đầu ra $\approx \mathbf{r}^{\top}\mathbf{J}^{\top}\mathbf{J}\mathbf{r}$, phụ thuộc hướng \\
+Paliwal \& Atal~\cite{paliwal1993efficient}; Schroeder \& Atal~\cite{schroeder1985celp} & Lượng tử LSF có trọng số; CELP chọn từ mã theo sai số sau tổng hợp (analysis-by-synthesis) & Chọn từ mã theo không gian ẩn là chưa tối ưu \\
+van den Oord et al.~\cite{vandenoord2017vqvae} & Decoder học trên đầu vào đã lượng tử; STE; commitment loss & Decoder tự bù một phần sai số \\
+Ballé et al.~\cite{balle2017end}; Agustsson \& Theis~\cite{agustsson2020universally} & Thay lượng tử bằng nhiễu đều khi huấn luyện; gây lệch huấn luyện--kiểm thử & Nên dùng sai số thật (STE) \\
+SoundStream~\cite{zeghidour2021soundstream}; DAC~\cite{kumar2023dac} & Quantizer dropout cho decoder chịu nhiều mức sai số; $p=1$ hại bitrate cao, $p=0{,}5$ cân bằng & Một decoder cho mọi bitrate có cái giá \\
+Blau \& Michaeli~\cite{blau2018perception,blau2019rethinking}; Yan et al.~\cite{yan2021perceptual} & Đánh đổi méo--cảm nhận; độ chân thực hoàn hảo tốn $2\times$ MSE & MMSE làm mượt; GAN đổi $\approx 3$\,dB SNR lấy độ sắc nét \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Tác động ngược lên encoder}
+
+STE giả định $\hat{\mathbf{z}} \approx \mathbf{z}$; khi $\|\mathbf{r}\|$ lớn, gradient sao chép bị lệch. Commitment loss $\beta\|\mathbf{r} - \sg(\mathbf{q})\|^2$ kéo đầu ra encoder về gần codebook, vừa giảm $\mathbb{E}\|\mathbf{r}\|^2$ trong~\cref{eq:trace-bound} vừa giữ xấp xỉ STE chính xác; đây là lý do không thể đặt $\beta = 0$.
+
+%==============================================================================
+\section{Hàm mất mát tái tạo âm thanh và huấn luyện đối kháng}\label{sec:losses}
+%==============================================================================
+
+Việc lựa chọn hàm mất mát quyết định trực tiếp chất lượng cảm nhận của tín hiệu tái tạo $\hat{x}$. Nếu chỉ tối ưu sai số bình phương (MSE) theo từng mẫu trên miền thời gian, mô hình sẽ cực kỳ nhạy cảm với những dịch chuyển pha rất nhỏ (vốn gần như không nghe thấy bằng tai người) và có xu hướng tạo ra tín hiệu bị mờ nhòe, mất thành phần tần số cao (over-smoothing). Do đó, các codec âm thanh mạng neural kết hợp nhiều hàm mất mát bổ trợ trên cả miền thời gian và miền thời gian--tần số.
+
+\subsection{Hàm mất mát tái tạo miền thời gian $L_1$}
+
+Hàm mất mát miền thời gian theo chuẩn $L_1$ đo trực tiếp sai lệch biên độ trung bình giữa dạng sóng gốc $\mathbf{x}$ và dạng sóng tái tạo $\hat{\mathbf{x}}$ có độ dài $T$ mẫu:
+\begin{equation}\label{eq:loss-time}
+    \mathcal{L}_{\mathrm{time}}(\mathbf{x}, \hat{\mathbf{x}}) = \frac{1}{T} \left\| \mathbf{x} - \hat{\mathbf{x}} \right\|_1 = \frac{1}{T} \sum_{n=1}^{T} \left| x[n] - \hat{x}[n] \right|.
+\end{equation}
+So với chuẩn $L_2$, chuẩn $L_1$ ít bị chi phối bởi các đỉnh biên độ đột biến (outliers) và giữ độ sắc nét của tín hiệu tốt hơn. Thành phần này giúp bảo toàn biên độ tổng thể và đồng bộ pha cục bộ, đặc biệt hữu ích trong giai đoạn đầu huấn luyện~\cite{defossez2022encodec}.
+
+\subsection{Hàm mất mát STFT đa độ phân giải (Multi-Resolution STFT Loss)}
+
+Do nguyên lý bất định thời gian--tần số của biến đổi Fourier ngắn hạn (Short-Time Fourier Transform -- STFT), một kích thước cửa sổ đơn lẻ không thể đồng thời đạt độ phân giải thời gian cao (cần cho phụ âm bật và biến đổi nhất thời) và độ phân giải tần số cao (cần cho cấu trúc hài âm của nguyên âm). Kế thừa từ Parallel WaveGAN~\cite{yamamoto2020parallel}, hàm mất mát \emph{STFT đa độ phân giải} tính tổng sai số biên độ phổ trên một tập gồm $S_{\mathrm{stft}}$ cấu hình $(N_{\mathrm{FFT}}^{(s)}, H^{(s)}, W^{(s)})$ khác nhau (ứng với độ dài FFT, bước nhảy hop và độ dài cửa sổ, chẳng hạn $N_{\mathrm{FFT}} \in \{256, 512, 1024, 2048\}$ ở $16\text{ kHz}$).
+
+Gọi $|\mathrm{STFT}^{(s)}(\mathbf{x})|$ là ma trận biên độ phổ của tín hiệu ở độ phân giải $s$. Với mỗi cấu hình $s$, ta định nghĩa hai thành phần: \emph{hội tụ phổ} (spectral convergence loss) và \emph{sai số biên độ log} (log STFT magnitude loss):
+\begin{align}
+    \mathcal{L}_{\mathrm{sc}}^{(s)}(\mathbf{x}, \hat{\mathbf{x}}) &= \frac{\left\| \, |\mathrm{STFT}^{(s)}(\mathbf{x})| - |\mathrm{STFT}^{(s)}(\hat{\mathbf{x}})| \, \right\|_F}{\left\| \, |\mathrm{STFT}^{(s)}(\mathbf{x})| \, \right\|_F}, \label{eq:loss-sc} \\
+    \mathcal{L}_{\mathrm{mag}}^{(s)}(\mathbf{x}, \hat{\mathbf{x}}) &= \frac{1}{N_s} \left\| \log\!\left(|\mathrm{STFT}^{(s)}(\mathbf{x})| + \epsilon\right) - \log\!\left(|\mathrm{STFT}^{(s)}(\hat{\mathbf{x}})| + \epsilon\right) \right\|_1, \label{eq:loss-mag}
+\end{align}
+trong đó $\|\cdot\|_F$ là chuẩn Frobenius, $N_s$ là tổng số phần tử thời gian--tần số của phổ ở cấu hình $s$, và $\epsilon > 0$ là hằng số nhỏ tránh $\log 0$. Hàm mất mát STFT đa độ phân giải là trung bình trên mọi độ phân giải:
+\begin{equation}\label{eq:loss-mrstft}
+    \mathcal{L}_{\mathrm{MR\text{-}STFT}}(\mathbf{x}, \hat{\mathbf{x}}) = \frac{1}{S_{\mathrm{stft}}} \sum_{s=1}^{S_{\mathrm{stft}}} \left( \mathcal{L}_{\mathrm{sc}}^{(s)}(\mathbf{x}, \hat{\mathbf{x}}) + \mathcal{L}_{\mathrm{mag}}^{(s)}(\mathbf{x}, \hat{\mathbf{x}}) \right).
+\end{equation}
+Trực giác bổ trợ của hai số hạng trong~\cref{eq:loss-mrstft}: $\mathcal{L}_{\mathrm{sc}}^{(s)}$ tập trung mạnh vào các vùng năng lượng phổ lớn (như các đỉnh formant), trong khi $\mathcal{L}_{\mathrm{mag}}^{(s)}$ cân bằng tầm quan trọng trên dải động rộng theo thang logarit (phù hợp với độ nhạy gần logarit của tai người), giúp tái tạo tốt cả các vùng năng lượng nhỏ và dải tần số cao.
+
+\subsection{Hàm mất mát phổ Mel đa thang (Multi-Scale Mel-Spectrogram Loss)}
+
+Tai người phân biệt rất nhạy các khác biệt tần số ở dải thấp (dưới $1\text{ kHz}$) nhưng kém nhạy hơn ở dải tần số cao. Do đó, các codec như SoundStream~\cite{zeghidour2021soundstream}, EnCodec~\cite{defossez2022encodec} và DAC~\cite{kumar2023dac} sử dụng \emph{hàm mất mát phổ Mel đa thang}, chiếu biên độ phổ STFT qua ngân hàng bộ lọc tam giác $\mathcal{M}_s$ trên thang Mel ($f_{\mathrm{mel}} = 2595 \log_{10}(1 + f / 700)$) với nhiều cỡ cửa sổ $s \in \mathcal{S}_{\mathrm{mel}}$ (ví dụ $N_{\mathrm{FFT}} = 2^i$, $i \in \{5, \dots, 11\}$):
+\begin{equation}\label{eq:loss-mel}
+    \mathcal{L}_{\mathrm{mel}}(\mathbf{x}, \hat{\mathbf{x}}) = \frac{1}{|\mathcal{S}_{\mathrm{mel}}|} \sum_{s \in \mathcal{S}_{\mathrm{mel}}} \left( \left\| \mathcal{M}_s(\mathbf{x}) - \mathcal{M}_s(\hat{\mathbf{x}}) \right\|_1 + \alpha_s \left\| \log(\mathcal{M}_s(\mathbf{x}) + \epsilon) - \log(\mathcal{M}_s(\hat{\mathbf{x}}) + \epsilon) \right\|_1 \right),
+\end{equation}
+(trong SoundStream và EnCodec, thành phần log có thể dùng chuẩn $L_2$ với hệ số $\alpha_s = \sqrt{N_{\mathrm{FFT}}^{(s)}/2}$, trong khi DAC chỉ ra rằng dùng chuẩn $L_1$ trên log-mel đa thang mang lại chất lượng phục hồi hài âm rất sắc nét~\cite{kumar2023dac}).
+
+\subsection{Hàm mất mát tổng hợp có trọng số}
+
+Khi huấn luyện mô hình codec thuần tái tạo (không GAN -- cấu hình cài đặt cốt lõi trên MATLAB của đề tài), hàm mục tiêu tổng hợp là tổ hợp tuyến tính có trọng số của các hàm mất mát tái tạo và hàm mất mát lượng tử hóa:
+\begin{equation}\label{eq:loss-total}
+    \mathcal{L}_{\mathrm{total}} = \lambda_{\mathrm{time}} \mathcal{L}_{\mathrm{time}} + \lambda_{\mathrm{stft}} \mathcal{L}_{\mathrm{MR\text{-}STFT}} + \lambda_{\mathrm{mel}} \mathcal{L}_{\mathrm{mel}} + \lambda_{\mathrm{cmt}} \mathcal{L}_{\mathrm{cmt}},
+\end{equation}
+trong đó các hệ số $\lambda_{\mathrm{time}}, \lambda_{\mathrm{stft}}, \lambda_{\mathrm{mel}}, \lambda_{\mathrm{cmt}} \ge 0$ cân bằng đóng góp tương đối giữa độ chính xác dạng sóng, độ trung thực phổ cảm nhận và mức độ bám sát sổ mã.
+
+\subsection{Tổng quan lý thuyết về huấn luyện đối kháng (GAN) -- hướng mở rộng}
+
+Ở tốc độ bit rất thấp (chẳng hạn dưới $2\text{ kbps}$), bài toán tái tạo dạng sóng từ một tập mã rời rạc trở nên thiếu xác định (ill-posed): có nhiều dạng sóng hợp lệ cùng tương ứng với một chuỗi chỉ số RVQ. Các hàm mất mát điểm-đối-điểm ($L_1$, STFT, Mel) có xu hướng dự đoán trung bình của các lời giải khả dĩ, dẫn đến âm thanh hơi đục hoặc thiếu độ sắc nét ở vùng phụ âm xát tần số cao.
+
+Để khắc phục hiện tượng này, các codec hàng đầu kết hợp thêm \textbf{huấn luyện đối kháng (Generative Adversarial Network -- GAN)}, coi bộ giải mã $G$ là mạng sinh và huấn luyện luân phiên với một tập gồm $P$ bộ phân biệt (discriminators) $\{D_p\}_{p=1}^P$ nhằm phân biệt âm thanh thật $\mathbf{x}$ với âm thanh tái tạo $\hat{\mathbf{x}}$. Ba họ bộ phân biệt chủ đạo gồm:
+\begin{itemize}
+    \item \textbf{Bộ phân biệt đa thang miền thời gian (Multi-Scale Discriminator -- MSD)} từ MelGAN~\cite{kumar2019melgan}: gồm nhiều mạng tích chập 1D hoạt động trên dạng sóng gốc và các phiên bản lọc thông thấp giảm mẫu (tỷ lệ $1\times, 2\times, 4\times$), nắm bắt cả cấu trúc mịn lẫn đường bao chậm.
+    \item \textbf{Bộ phân biệt đa chu kỳ (Multi-Period Discriminator -- MPD)} từ HiFi-GAN~\cite{kong2020hifigan}: biến đổi dạng sóng 1D thành ma trận 2D theo các chu kỳ nguyên tố $p \in \{2, 3, 5, 7, 11\}$ rồi áp dụng tích chập 2D để phát hiện sai lệch tuần hoàn của cao độ tiếng nói.
+    \item \textbf{Bộ phân biệt miền thời gian--tần số (STFT / MS-STFT / MRD):} Hoạt động bằng tích chập 2D trực tiếp trên phổ STFT (biên độ hoặc phần thực--phần ảo phức) ở một hoặc nhiều độ phân giải cửa sổ, được sử dụng trong SoundStream~\cite{zeghidour2021soundstream}, EnCodec~\cite{defossez2022encodec} và DAC~\cite{kumar2023dac}.
+\end{itemize}
+
+Với hàm mất mát bản lề (hinge GAN loss), bộ phân biệt và bộ sinh tối ưu lần lượt các thành phần đối kháng:
+\begin{align}
+    \mathcal{L}_D &= \frac{1}{P} \sum_{p=1}^{P} \mathbb{E}\!\left[ \max\!\big(0,\, 1 - D_p(\mathbf{x})\big) + \max\!\big(0,\, 1 + D_p(\hat{\mathbf{x}})\big) \right], \label{eq:loss-gan-d} \\
+    \mathcal{L}_{\mathrm{adv}} &= \frac{1}{P} \sum_{p=1}^{P} \mathbb{E}\!\left[ \max\!\big(0,\, 1 - D_p(\hat{\mathbf{x}})\big) \right], \label{eq:loss-gan-g}
+\end{align}
+kèm theo \emph{hàm mất mát khớp đặc trưng} (feature matching loss)~\cite{kumar2019melgan} đo khoảng cách $L_1$ giữa bản đồ kích hoạt tầng trung gian $D_p^{(l)}$ ($l = 1, \dots, L_p$) của bộ phân biệt trên âm thanh thật và âm thanh tái tạo:
+\begin{equation}\label{eq:loss-fm}
+    \mathcal{L}_{\mathrm{fm}} = \frac{1}{P} \sum_{p=1}^{P} \frac{1}{L_p} \sum_{l=1}^{L_p} \frac{\left\| D_p^{(l)}(\mathbf{x}) - D_p^{(l)}(\hat{\mathbf{x}}) \right\|_1}{\operatorname{mean}\!\left(\left| D_p^{(l)}(\mathbf{x}) \right|\right)}.
+\end{equation}
+Huấn luyện GAN cải thiện đáng kể độ tự nhiên cảm nhận ở bitrate siêu thấp nhưng làm tăng mạnh chi phí tính toán, độ nhạy siêu tham số và yêu cầu cân bằng gradient tinh vi (như cơ chế loss balancer trong EnCodec~\cite{defossez2022encodec}). Trong phạm vi cài đặt lại bằng MATLAB của bài tập lớn này, huấn luyện đối kháng được xác định là hướng mở rộng tiếp theo sau khi làm chủ và kiểm chứng vững chắc lõi tái tạo encoder--RVQ--decoder.
+
+\input{chapters/ch2_train_steps}
+
+%==============================================================================
+\section{So sánh các codec âm thanh mạng neural tiêu biểu}\label{sec:codec-comparison}
+%==============================================================================
+
+Ba công trình nền tảng định hình thế hệ codec âm thanh mạng neural dùng RVQ là \textbf{SoundStream}~\cite{zeghidour2021soundstream}, \textbf{EnCodec}~\cite{defossez2022encodec} và \textbf{DAC}~\cite{kumar2023dac}. \Cref{tab:codec-compare} tổng hợp có hệ thống (\cref{fig:encodec-arch} là sơ đồ kiến trúc EnCodec, có thể so với \cref{fig:soundstream-overview} của SoundStream) các thông số kỹ thuật đã được kiểm chứng trực tiếp từ các công bố gốc của ba mô hình này.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/papers/encodec_fig1.png}
+\caption{Kiến trúc EnCodec: encoder--decoder tích chập (có LSTM), bộ lượng tử RVQ, mô hình Transformer nhỏ để mã hóa entropy chỉ số, và discriminator MS-STFT; $\ell_t$, $\ell_s$ là loss tái tạo miền thời gian và miền phổ, $\ell_g$, $\ell_d$ là loss đối kháng của generator và discriminator, $\ell_w$ là commitment loss, $\ell_l$ là loss của mô hình ngôn ngữ. \emph{Nguồn: Défossez và cộng sự~\cite{defossez2022encodec}, Hình~1.}}\label{fig:encodec-arch}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{So sánh thông số kiến trúc và huấn luyện của ba codec âm thanh neural dùng RVQ tiêu biểu: SoundStream, EnCodec và DAC (tổng hợp từ các công bố gốc).}\label{tab:codec-compare}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}p{3.9cm}@{}}
+\toprule
+\textbf{Đặc trưng} & \textbf{SoundStream~\cite{zeghidour2021soundstream}} & \textbf{EnCodec~\cite{defossez2022encodec}} & \textbf{DAC~\cite{kumar2023dac}} \\
+\midrule
+Năm công bố & 2021 (arXiv) / 2022 (IEEE/ACM TASLP) & 2022 (arXiv) / 2023 (TMLR) & 2023 (NeurIPS Spotlight) \\
+\addlinespace[3pt]
+Tần số lấy mẫu $f_s$ & $24\text{ kHz}$ (mono) & $24\text{ kHz}$ (mono, nhân quả); $48\text{ kHz}$ (stereo, không nhân quả) & $16\text{ kHz}$, $24\text{ kHz}$, $44{,}1\text{ kHz}$ (âm thanh phổ quát) \\
+\addlinespace[3pt]
+Tốc độ khung tiềm ẩn $f_r$ & $75\text{ Hz}$ (bước trượt $2\cdot 4\cdot 5\cdot 8 = 320$) & $75\text{ Hz}$ ($24\text{ kHz}$, stride $320$); $150\text{ Hz}$ ($48\text{ kHz}$) & $\approx 86{,}1\text{ Hz}$ ($44{,}1\text{ kHz}$, bước trượt $2\cdot 4\cdot 8\cdot 8 = 512$); $75\text{ Hz}$ ($24\text{ kHz}$, stride $320$) \\
+\addlinespace[3pt]
+Số tầng codebook $M$ & Tối đa $24$ tầng (ứng với $3$--$18\text{ kbps}$) & Tối đa $32$ tầng ($24\text{ kHz}$); tối đa $16$ tầng ($48\text{ kHz}$) & $9$ tầng ($44{,}1\text{ kHz}$ ở $\approx 8\text{ kbps}$); có cấu hình $12$/$32$ tầng \\
+\addlinespace[3pt]
+Kích thước codebook $K$ & $1024$ ($10\text{ bit/tầng}$) & $1024$ ($10\text{ bit/tầng}$) & $1024$ ($10\text{ bit/tầng}$) \\
+\addlinespace[3pt]
+Dải bitrate & $3$--$18\text{ kbps}$ (co giãn bằng quantizer dropout) & $1{,}5;\ 3;\ 6;\ 12;\ 24\text{ kbps}$ ($24\text{ kHz}$); $3$--$24\text{ kbps}$ ($48\text{ kHz}$) & $\approx 8\text{ kbps}$ ở $44{,}1\text{ kHz}$ (nén $\approx 90\times$); hỗ trợ đa bitrate \\
+\addlinespace[3pt]
+Cơ chế cập nhật codebook & EMA ($\gamma = 0{,}99$) + khởi tạo $k$-means + thay thế mã chết & EMA ($\gamma = 0{,}99$) + khởi tạo $k$-means + thay thế mã chết & Học bằng gradient với mã phân rã chiều thấp ($d=8$) + chuẩn hóa $L_2$ \\
+\addlinespace[3pt]
+Bộ phân biệt (Discriminator) & Waveform đa thang (kiểu MelGAN) + STFT 2D & MS-STFT đơn nhất (phổ phức nhiều độ phân giải) & MPD (HiFi-GAN) + MRD (đa độ phân giải STFT) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Quan sát tiến trình phát triển từ \cref{tab:codec-compare}, có thể rút ra ba xu hướng kỹ thuật rõ rệt:
+\begin{enumerate}
+    \item \textbf{Ổn định hóa và tối đa hóa hiệu suất sổ mã:} SoundStream và EnCodec dựa vào EMA kết hợp khởi tạo $k$-means và thay thế từ mã chết; tuy nhiên, ở các tầng sâu ($m$ lớn) vẫn dễ gặp hiện tượng sụt giảm tỷ lệ sử dụng mã. DAC giải quyết tận gốc bằng mã phân rã chiều thấp kết hợp chuẩn hóa $L_2$, đạt mức sử dụng gần $100\%$ ở mọi tầng và cho phép nén âm thanh toàn dải $44{,}1\text{ kHz}$ xuống $\approx 8\text{ kbps}$ với độ trung thực rất cao.
+    \item \textbf{Tinh gọn và chuyên môn hóa bộ phân biệt miền phổ:} SoundStream kết hợp cả bộ phân biệt dạng sóng và STFT; EnCodec chứng minh một bộ phân biệt MS-STFT duy nhất trên phổ phức kết hợp bộ cân bằng gradient đã đủ vượt trội về tốc độ lẫn chất lượng; còn DAC kết hợp MPD (bắt cấu trúc tuần hoàn cao độ) với MRD (bắt cấu trúc phổ đa độ phân giải) cùng hàm kích hoạt tuần hoàn Snake để xử lý hiệu quả cả tiếng nói lẫn âm nhạc phức tạp.
+    \item \textbf{Tối ưu cho mô hình ngôn ngữ âm thanh thế hệ mới:} Các công trình gần đây tiếp tục giảm tốc độ khung tiềm ẩn và tích hợp thông tin ngữ nghĩa ngay vào tầng RVQ đầu tiên -- tiêu biểu như \textbf{SpeechTokenizer}~\cite{zhang2024speechtokenizer} chưng cất đặc trưng HuBERT vào tầng $m=1$, và codec streaming \textbf{Mimi} trong hệ thống \textbf{Moshi}~\cite{defossez2024moshi} đẩy tốc độ khung xuống chỉ còn $12{,}5\text{ Hz}$ ở $24\text{ kHz}$ (8 tầng RVQ, $K = 2048$, bitrate $1{,}1\text{ kbps}$) để phục vụ trực tiếp đối thoại thời gian thực bằng LLM.
+\end{enumerate}
+
+%==============================================================================
+\section{Các chỉ số đánh giá chất lượng và hiệu quả nén}\label{sec:metrics}
+%==============================================================================
+
+Đánh giá một codec âm thanh mạng neural cần kết hợp đồng thời các thước đo \emph{trung thực tín hiệu} (miền dạng sóng), \emph{chất lượng cảm nhận thính giác}, và \emph{hiệu quả mã hóa thông tin} của sổ mã RVQ.
+
+\subsection{Tỷ số tín hiệu trên nhiễu (SNR) và SNR phân đoạn (segSNR)}
+
+\textbf{Tỷ số tín hiệu trên nhiễu (Signal-to-Noise Ratio -- SNR)} đo tỷ lệ công suất giữa tín hiệu gốc $x[n]$ và sai số tái tạo $e[n] = x[n] - \hat{x}[n]$ trên toàn bộ đoạn âm thanh độ dài $T$:
+\begin{equation}\label{eq:snr}
+    \mathrm{SNR} = 10 \log_{10}\!\left( \frac{\sum_{n=1}^{T} x[n]^2}{\sum_{n=1}^{T} \big(x[n] - \hat{x}[n]\big)^2} \right) \quad (\text{dB}).
+\end{equation}
+Mặc dù đơn giản và chuẩn mực cho các thuật toán mã hóa dạng sóng, SNR toàn cục có hai hạn chế đối với giọng nói: (i) bị chi phối mạnh bởi những đoạn có biên độ lớn (nguyên âm) trong khi bỏ qua sai số ở các phụ âm năng lượng yếu; (ii) nhạy cảm với sự lệch pha nhỏ không ảnh hưởng nhiều tới thính giác.
+
+Để khắc phục nhược điểm đầu tiên, \textbf{SNR phân đoạn (Segmental SNR -- segSNR)} chia tín hiệu thành $L_{\mathrm{seg}}$ khung ngắn không chồng (hoặc chồng một phần) có độ dài $N_w$ mẫu (thường $15$--$30\text{ ms}$, ứng với $240$--$480$ mẫu ở $16\text{ kHz}$), tính SNR cục bộ trên từng khung rồi lấy trung bình:
+\begin{equation}\label{eq:segsnr}
+    \mathrm{segSNR} = \frac{1}{|\mathcal{V}|} \sum_{i \in \mathcal{V}} \operatorname{clip}\!\left( 10 \log_{10}\!\left( \frac{\sum_{n=1}^{N_w} x_i[n]^2 + \epsilon}{\sum_{n=1}^{N_w} \big(x_i[n] - \hat{x}_i[n]\big)^2 + \epsilon} \right),\, s_{\min},\, s_{\max} \right) \quad (\text{dB}),
+\end{equation}
+trong đó $\mathcal{V}$ là tập các khung có tiếng nói (năng lượng vượt ngưỡng im lặng) và phép cắt ngưỡng $\operatorname{clip}(\cdot, s_{\min}, s_{\max})$ (phổ biến với $s_{\min} = -10\text{ dB}$, $s_{\max} = 35\text{ dB}$) ngăn các khung gần như im lặng hoặc trùng khớp hoàn toàn làm lệch giá trị trung bình. Vì coi trọng công bằng cả vùng âm lượng nhỏ và lớn, segSNR tương quan tốt hơn SNR toàn cục với cảm nhận nghe thực tế.
+
+\subsection{Chỉ số chất lượng cảm nhận khách quan ViSQOL (MOS-LQO)}
+
+Ở vùng tốc độ bit thấp ($0{,}5$--$4\text{ kbps}$), codec neural có thể tái tạo tiếng nói rất tự nhiên và rõ lời nhưng có SNR/segSNR không cao do khác biệt pha vi mô ở dải tần cao. Vì vậy, đánh giá cảm nhận là không thể thiếu. Thay vì chỉ dựa vào thí nghiệm nghe chủ quan MUSHRA/MOS tốn kém nhân lực, báo cáo sử dụng \textbf{ViSQOL v3} (Virtual Speech Quality Objective Listener)~\cite{chinen2020visqol} -- thước đo khách quan mã nguồn mở được dùng rộng rãi trong các nghiên cứu SoundStream, EnCodec và DAC.
+
+ViSQOL so sánh tín hiệu gốc và tín hiệu tái tạo thông qua biểu diễn phổ theo ngân hàng bộ lọc Gammatone mô phỏng ốc tai người, chia thành các mảng thời gian--tần số (spectrogram patches) và tính độ tương đồng cấu trúc phổ--thời gian \emph{NSIM} (Neurogram Similarity Index Measure). Sau đó, một mô hình hồi quy vector hỗ trợ (SVR) ánh xạ điểm NSIM sang thang điểm \textbf{MOS-LQO} (Mean Opinion Score -- Listening Quality Objective) trong khoảng từ $1{,}0$ (chất lượng rất kém) đến $5{,}0$ (chất lượng xuất sắc, gần như không phân biệt được với bản gốc; ở chế độ giọng nói $16\text{ kHz}$, giá trị cực đại thường đạt khoảng $4{,}73$).
+
+\subsection{Bitrate, entropy chỉ số sổ mã và hiệu suất sử dụng sổ mã (Perplexity)}
+
+Ngoài chất lượng âm thanh, cần đánh giá trực tiếp mức độ nén thông tin và tình trạng ``khỏe mạnh'' của các sổ mã RVQ:
+\begin{itemize}
+    \item \textbf{Bitrate danh định ($R_b$):} Tính theo~\cref{eq:codec-bitrate}, giả thiết mã hóa độ dài cố định $\log_2 K$ bit cho mỗi chỉ số (đạt cực đại khi các từ mã xuất hiện với xác suất đều $1/K$).
+    \item \textbf{Entropy chỉ số sổ mã và bitrate hiệu dụng sau mã hóa entropy:} Trên tập kiểm thử, gọi $\hat{p}_m(k)$ là tần suất xuất hiện thực nghiệm của từ mã thứ $k$ ở tầng $m$ ($\sum_{k=1}^K \hat{p}_m(k) = 1$). Entropy Shannon của phân bố chỉ số tại tầng $m$ là
+    \begin{equation}\label{eq:codebook-entropy}
+        H_m = - \sum_{k=1}^{K} \hat{p}_m(k) \log_2 \hat{p}_m(k) \quad (\text{bit/khung}), \qquad 0 \le H_m \le \log_2 K,
+    \end{equation}
+    (quy ước $0 \log_2 0 = 0$). Theo định lý mã hóa nguồn của Shannon, nếu áp dụng một bộ mã hóa entropy không tổn hao (như mã hóa Huffman hoặc mã hóa số học -- arithmetic coding, thậm chí kết hợp mô hình xác suất có điều kiện như trong EnCodec~\cite{defossez2022encodec}), tốc độ bit trung bình tối thiểu đạt được (khi xét độc lập giữa các tầng và khung) là
+    \begin{equation}\label{eq:effective-bitrate}
+        R_{b,\mathrm{ent}} = f_r \sum_{m=1}^{M} H_m \le R_b \quad (\text{bit/s}).
+    \end{equation}
+    Chênh lệch $R_b - R_{b,\mathrm{ent}}$ cho biết dư địa nén thêm nhờ mã hóa entropy mà hoàn toàn không làm tăng méo tín hiệu.
+    \item \textbf{Độ bối rối (Perplexity) và tỷ lệ sử dụng sổ mã:} Từ entropy~\cref{eq:codebook-entropy}, \emph{độ bối rối} (perplexity) của sổ mã tầng $m$ được định nghĩa là
+    \begin{equation}\label{eq:perplexity}
+        \mathrm{PPL}_m = 2^{H_m} \in [1, K].
+    \end{equation}
+    Trực giác: $\mathrm{PPL}_m$ cho biết số lượng từ mã \emph{hiệu dụng} (tương đương một sổ mã phân bố đều có kích thước $\mathrm{PPL}_m$) mà mô hình đang thực sự khai thác. Từ đó, ta đánh giá hiệu suất sử dụng sổ mã qua tỷ lệ sử dụng độ bối rối $\eta_m = \frac{\mathrm{PPL}_m}{K} \times 100\%$ (hoặc hiệu suất entropy $H_m / \log_2 K$ và tỷ lệ từ mã hoạt động có $\hat{p}_m(k) > 0$). Giá trị $\mathrm{PPL}_m \approx K$ ($\eta_m \to 100\%$) chứng tỏ toàn bộ sổ mã được phân bố cân bằng và khai thác tối đa; ngược lại, $\mathrm{PPL}_m \ll K$ là dấu hiệu cảnh báo trực tiếp của hiện tượng sụp đổ sổ mã cần điều chỉnh siêu tham số EMA, ngưỡng thay thế mã chết hoặc hệ số cam kết $\beta$.
+\end{itemize}
+
+\medskip
+Toàn bộ hệ thống lý thuyết trình bày trong chương này -- từ thuật toán Lloyd/$k$-means, cơ chế phân rã đa tầng của RVQ, kiến trúc tích chập 1D SEANet, kỹ thuật huấn luyện STE/EMA/quantizer dropout, hàm mất mát đa độ phân giải cho đến bộ chỉ số đánh giá -- tạo thành cơ sở trực tiếp cho việc thiết kế và cài đặt hệ thống codec âm thanh RVQ trên MATLAB trong Chương~3.

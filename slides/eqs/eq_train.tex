@@ -1,0 +1,38 @@
+% Công thức cho slide huấn luyện, mỗi công thức một trang -> eq1.png ... eq7.png
+% Biên dịch: cd slides/eqs; pdflatex eq_train.tex; rồi tách trang bằng pymupdf (xem CLAUDE.md)
+\documentclass[border=4pt,multi=eqp]{standalone}
+\usepackage[T5]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{tgtermes}
+\usepackage{amsmath,mathtools}
+\usepackage[varg]{newtxmath}
+\usepackage{bm,xcolor}
+\usepackage[vietnamese]{babel}
+\definecolor{hustred}{HTML}{C8102E}
+\newenvironment{eqp}{}{}
+\newcommand{\sg}{\operatorname{sg}}
+\begin{document}
+% 1 khởi tạo + lan truyền xuôi
+\begin{eqp}$\displaystyle W^{(l)}_{ij}\sim\mathcal{N}\!\Big(0,\tfrac{2}{n_{l-1}}\Big),\quad
+\mathbf{h}^{(l)}=\varphi\big(W^{(l)}\mathbf{h}^{(l-1)}+\mathbf{b}^{(l)}\big),\quad \varphi(a)=\max(a,0.2a)$\end{eqp}
+% 2 RVQ xuôi
+\begin{eqp}$\displaystyle k_m=\arg\min_k\big(\|\mathbf{e}_{m,k}\|^2-2\,\mathbf{e}_{m,k}^{\top}\mathbf{r}_{m-1}\big),\quad
+\mathbf{r}_m=\mathbf{r}_{m-1}-\mathbf{e}_{m,k_m},\quad \hat{\mathbf{z}}=\sum_{m\le n_q}\mathbf{e}_{m,k_m}$\end{eqp}
+% 3 loss
+\begin{eqp}$\displaystyle \mathcal{L}=\underbrace{\tfrac{1}{BL}\|\mathbf{X}-\hat{\mathbf{X}}\|_F^2}_{\mathcal{L}_{\mathrm{rec}}}+\beta\,\underbrace{\tfrac{1}{BD}\|\mathbf{Z}-\sg(\hat{\mathbf{Z}})\|_F^2}_{\mathcal{L}_{\mathrm{cmt}}},\qquad \beta=0.25$\end{eqp}
+% 4 lan truyền ngược
+\begin{eqp}$\displaystyle \boldsymbol{\delta}_{\hat{\mathbf{x}}}=\tfrac{2}{BL}(\hat{\mathbf{x}}-\mathbf{x}),\qquad
+\frac{\partial\mathcal{L}}{\partial W^{(l)}}=\sum_b\boldsymbol{\delta}^{(l)}_b\mathbf{h}^{(l-1)\top}_b,\qquad
+\boldsymbol{\delta}^{(l-1)}=\big(W^{(l)\top}\boldsymbol{\delta}^{(l)}\big)\odot\varphi'(\mathbf{a}^{(l-1)})$\end{eqp}
+% 5 STE
+\begin{eqp}$\displaystyle \hat{\mathbf{z}}^{\mathrm{STE}}=\mathbf{z}+\sg(\hat{\mathbf{z}}-\mathbf{z})\ \Rightarrow\
+\mathbf{g}_{\mathbf{z}}=\mathbf{g}_{\hat{\mathbf{z}}}+{\color{hustred}\tfrac{2\beta}{BD}(\mathbf{z}-\hat{\mathbf{z}})}$\end{eqp}
+% 6 Adam
+\begin{eqp}$\displaystyle \mathbf{m}_t=\beta_1\mathbf{m}_{t-1}+(1-\beta_1)\mathbf{g}_t,\quad
+\mathbf{v}_t=\beta_2\mathbf{v}_{t-1}+(1-\beta_2)\mathbf{g}_t^2,\quad
+\theta_t=\theta_{t-1}-\eta\,\frac{\mathbf{m}_t/(1-\beta_1^t)}{\sqrt{\mathbf{v}_t/(1-\beta_2^t)}+\epsilon}$\end{eqp}
+% 7 EMA
+\begin{eqp}$\displaystyle N_k\leftarrow\gamma N_k+(1-\gamma)\,n_k,\quad
+\mathbf{m}_k\leftarrow\gamma\mathbf{m}_k+(1-\gamma)\!\!\sum_{\mathbf{r}\in\mathcal{B}_k}\!\!\mathbf{r},\quad
+\mathbf{e}_k=\mathbf{m}_k/\tilde N_k,\quad \gamma=0.99$\end{eqp}
+\end{document}

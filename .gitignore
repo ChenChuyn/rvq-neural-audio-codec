@@ -1,0 +1,37 @@
+# Dữ liệu và kết quả lớn (tải/sinh lại bằng script)
+data/
+*.mat
+*.asv
+
+# PDF bài báo: có bản quyền, chỉ ghi nguồn trong sources/sources.md
+sources/papers/
+
+# Bản slide cũ và template HUST không dùng (build_slides.py chỉ cần part01)
+slides/RVQ_bao_cao_tien_do.pptx
+slides/RVQ_bao_cao_tien_do_v2.pptx
+slides/*_preview.pdf
+hust_powerpoint_template_part0[2-5].pptx
+~$*.pptx
+
+# File tạm LaTeX
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.lot
+*.toc
+*.out
+*.synctex.gz
+*.log
+report/figtest.pdf
+report/build_out.txt
+report/figs_all.pdf
+slides/eqs/eq_train.pdf
+
+# Log của agent
+results/*.err
+results/*.log
+
+__pycache__/

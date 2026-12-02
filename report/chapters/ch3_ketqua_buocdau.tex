@@ -1,0 +1,335 @@
+\chapter{Kết quả thực nghiệm bước đầu và kế hoạch}\label{ch:buocdau}
+
+Trước khi huấn luyện codec neural, chúng tôi cài đặt RVQ cổ điển trực tiếp trên MATLAB để kiểm chứng các tính chất lý thuyết ở \cref{ch:lythuyet}. Bộ công cụ gồm \texttt{rvq\_fit} (huấn luyện tham lam từng tầng bằng $k$-means++), \texttt{rvq\_encode}/\texttt{rvq\_decode} và một bộ kiểm thử đơn vị (\texttt{test\_rvq\_basic}, 3/3 ca đạt). Toàn bộ hình và số liệu trong chương này được sinh từ mã nguồn tự viết, chạy trên MATLAB R2025b.
+
+\section{Thiết lập thí nghiệm}
+
+\begin{itemize}
+  \item \textbf{Dữ liệu:} LibriSpeech \texttt{dev-clean}~\cite{panayotov2015librispeech} (2703 câu, 40 người nói, 16\,kHz). Chia theo người nói để tránh rò rỉ: 32 người nói để huấn luyện (400 câu, $\approx 5{,}8$ triệu vector), 8 người nói để kiểm thử (40 câu).
+  \item \textbf{Biểu diễn:} RVQ trên miền dạng sóng, mỗi vector là một khung $D=8$ mẫu liên tiếp (0,5\,ms). Mỗi tầng dùng sổ mã $K=256$ (8 bit), tức 1 bit/mẫu và 16\,kbps mỗi tầng; số tầng $n_q = 1,\dots,8$.
+  \item \textbf{Chỉ số:} SNR, segSNR (khung 20\,ms, cắt ngưỡng $[-10, 35]$\,dB), entropy chỉ số~\cref{eq:effective-bitrate} và ViSQOL chế độ tiếng nói (hàm \texttt{visqol} của Audio Toolbox) trên 5 câu kiểm thử.
+\end{itemize}
+Thí nghiệm này mang tính \emph{minh họa}: miền dạng sóng có tốc độ khung rất cao (2000 vector/s), nên bitrate lớn hơn nhiều so với codec neural. Mục đích là quan sát trực tiếp hành vi méo--tốc độ của RVQ.
+
+\section{Đường cong méo--tốc độ của RVQ}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\linewidth]{figures/out/fig_rd_curve.pdf}
+\caption{SNR và segSNR trên tập kiểm thử theo số tầng RVQ (mỗi tầng thêm 16\,kbps). Kết quả tự chạy, \texttt{baseline\_rvq\_audio.m}.}\label{fig:rd-curve}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Kết quả RVQ miền dạng sóng trên tập kiểm thử (8 người nói không có trong tập huấn luyện).}\label{tab:rd}
+\begin{tabular}{@{}ccccccc@{}}
+\toprule
+$n_q$ & Bitrate (kbps) & SNR (dB) & segSNR (dB) & Entropy (kbps) & Tiết kiệm & ViSQOL \\
+\midrule
+1 & 16  & 13,38 & 11,36 & 11,47 & 28\,\% & 2,91 \\
+2 & 32  & 19,16 & 17,18 & 23,07 & 28\,\% & 3,50 \\
+4 & 64  & 26,89 & 25,02 & 45,61 & 29\,\% & 4,14 \\
+8 & 128 & 34,81 & 31,69 & 93,57 & 27\,\% & 4,72 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{fig:rd-curve} và \cref{tab:rd} xác nhận ba tính chất lý thuyết:
+\begin{enumerate}
+  \item \textbf{Méo giảm đơn điệu theo số tầng}, đúng như~\cref{eq:rvq-energy}: SNR tăng từ 13,4\,dB lên 34,8\,dB, ViSQOL tăng từ 2,9 lên 4,7 (gần mức trần $\approx 4{,}73$ của chế độ tiếng nói).
+  \item \textbf{Lợi ích mỗi tầng giảm dần}: tầng 2 thêm 5,8\,dB, nhưng tầng 8 chỉ thêm 1,2\,dB, dù mỗi tầng đều thêm 1 bit/mẫu. Với lượng tử hóa vô hướng ta kỳ vọng $\approx 6$\,dB/bit~\cref{eq:sq-6db}. RVQ tham lam kém dần vì phần dư ở các tầng sau gần như nhiễu trắng, không còn cấu trúc để sổ mã khai thác.
+  \item \textbf{Dư địa mã hóa entropy}: entropy thực nghiệm của chỉ số chỉ bằng khoảng 72\,\% bitrate danh định, tức có thể tiết kiệm $\approx 27$--$29\,\%$ bit bằng mã Huffman/số học mà không tăng méo.
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/rvq_waveform_example.pdf}
+\caption{Đoạn 30\,ms của một câu kiểm thử: tín hiệu gốc và tái tạo với 1, 2, 8 tầng. Ở 1 tầng thấy rõ sai số dạng khối theo khung 8 mẫu; sai số này giảm dần khi thêm tầng. Kết quả tự chạy.}\label{fig:wave-example}
+\end{figure}
+
+\section{RVQ so với VQ đơn tầng cùng số bit}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/out/fig_vq_vs_rvq.pdf}
+\caption{So sánh VQ đơn tầng và RVQ ở cùng ngân sách bit: chất lượng (trái) và chi phí tìm kiếm (phải, thang log). Kết quả tự chạy.}\label{fig:vq-vs-rvq}
+\end{figure}
+
+\Cref{fig:vq-vs-rvq} cho thấy đúng sự đánh đổi ở \cref{sec:codebook-explosion,sec:rvq}: ở 10 bit/vector, VQ đơn tầng đạt SNR cao hơn RVQ 5\,dB vì không bị ràng buộc cấu trúc cộng, nhưng phải so sánh với 1024 từ mã, trong khi RVQ chỉ cần 20. Chi phí của VQ tăng theo $2^B$, còn của RVQ tăng tuyến tính theo $B$. Ở ngân sách $B = 80$ bit/khung của codec neural mục tiêu (8 tầng $\times$ 10 bit), VQ đơn tầng không thể thực hiện được, còn RVQ chỉ cần $8 \times 1024$ phép so sánh.
+
+\section{Trực quan hóa hoạt động của các khối}\label{sec:viz}
+
+Để thấy rõ từng khối làm gì với dữ liệu, chúng tôi trực quan hóa từng bước trên dữ liệu 2D tự sinh và trên giọng nói thật (\texttt{viz\_blocks.m}).
+
+\paragraph{Học codebook bằng k-means.} \Cref{fig:viz-kmeans} cho thấy hai bước luân phiên của \cref{alg:lbg-kmeans}: gán mỗi điểm cho từ mã gần nhất (tạo ô Voronoi), rồi dời từ mã về trọng tâm cụm (mũi tên). MSE giảm từ 0,91 xuống 0,67 ngay sau vòng đầu và hội tụ ở 0,65 sau 18 vòng; vì có 6 từ mã cho 4 cụm, hai cụm thuôn dài bên trái được chia đôi theo trục dài để giảm MSE.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/viz/viz_kmeans_steps.png}
+\caption{Các bước của k-means ($K = 6$) trên dữ liệu 2D: khởi tạo k-means++, gán cụm, cập nhật trọng tâm, hội tụ. Kết quả tự chạy.}\label{fig:viz-kmeans}
+\end{figure}
+
+\paragraph{RVQ trên giọng nói thật.} \Cref{fig:viz-rvq-speech} theo dõi một câu nói qua các tầng RVQ (khung 8 mẫu, $K = 256$). Cùng thang biên độ, phần dư co rõ rệt: năng lượng còn $-15{,}4$, $-21{,}4$ và $-29{,}8$\,dB so với tín hiệu gốc sau tầng 1, 2 và 4 (đến tầng 8 là $-41{,}3$\,dB). Ở phổ, ngay sau tầng 1 phần dư đã trải gần đều trên mọi tần số và chỉ tập trung ở đoạn có tiếng nói, tức gần như nhiễu trắng. Đây chính là lý do độ lợi mỗi tầng giảm dần (\cref{sec:sqnr-bits}): phần dư không còn cấu trúc để codebook khai thác. \Cref{fig:viz-recon-spec} là phổ của tín hiệu tái tạo: với 1 tầng, nhiễu lượng tử phủ cả vùng tần số cao giữa các âm tiết; thêm tầng, nhiễu này mờ dần.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/viz/viz_rvq_speech.png}
+\caption{Một câu nói (trên cùng) và phần dư sau tầng 1, 2, 4 của RVQ: dạng sóng (trái, cùng thang biên độ) và phổ (phải, cùng thang màu). Kết quả tự chạy.}\label{fig:viz-rvq-speech}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/viz/viz_rvq_reconstruction_spec.png}
+\caption{Phổ tín hiệu tái tạo với $n_q = 1, 2, 4, 8$ tầng (cùng thang màu). Kết quả tự chạy.}\label{fig:viz-recon-spec}
+\end{figure}
+
+\paragraph{Mức sử dụng codebook.} \Cref{fig:viz-usage} và \cref{tab:perplexity} cho số lượt dùng từng từ mã trên toàn bộ tập kiểm thử (7,75 triệu khung). Mọi từ mã đều được dùng, nhưng perplexity của tầng 1 chỉ 31,5/256: phần lớn khung là im lặng hoặc biên độ nhỏ nên dồn vào ít từ mã. Các tầng sau có perplexity tăng dần tới 118/256 vì phần dư giống nhiễu, phân bố đều hơn. Xu hướng này ngược với codec neural (\cref{fig:dac-entropy}), nơi các tầng sâu dễ có từ mã chết; trong codec neural sẽ đo lại chỉ số này để phát hiện sụp đổ codebook.
+
+\begin{table}[t]
+\centering
+\caption{Perplexity $2^{H_m}$ của từng tầng RVQ dạng sóng ($K = 256$) trên tập kiểm thử.}\label{tab:perplexity}
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+Tầng $m$ & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 \\
+\midrule
+Perplexity & 31,5 & 43,8 & 45,4 & 57,8 & 66,1 & 80,5 & 96,1 & 118,0 \\
+Entropy (bit) & 4,98 & 5,45 & 5,50 & 5,85 & 6,05 & 6,33 & 6,59 & 6,88 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/viz/viz_codebook_usage.png}
+\caption{Số lượt dùng từng từ mã (xếp giảm dần, thang log) ở tầng 1, 4 và 8. Kết quả tự chạy.}\label{fig:viz-usage}
+\end{figure}
+
+\paragraph{Cập nhật EMA và thay từ mã chết.} \Cref{fig:viz-ema} mô phỏng cơ chế ở \cref{sec:rvq-training} trên dữ liệu 2D: bốn từ mã khởi tạo xấu ở một góc. Chỉ với EMA, hai từ mã dời được về hai cụm nhưng hai từ mã còn lại không bao giờ được gán điểm nào, méo đứng yên ở khoảng 5,7 suốt gần 30 bước. Khi cơ chế thay từ mã chết kích hoạt (dấu sao), chúng được đặt lại vào một điểm dữ liệu ngẫu nhiên và méo giảm xuống dưới 1. Mô phỏng này cho thấy tại sao chỉ EMA là chưa đủ.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/viz/viz_ema_update.png}
+\caption{Mô phỏng cập nhật codebook bằng EMA ($\gamma = 0{,}9$ để dễ quan sát) kèm thay từ mã chết. Kết quả tự chạy.}\label{fig:viz-ema}
+\end{figure}
+
+\paragraph{Quantizer dropout.} \Cref{fig:viz-dropout} là một lần lấy mẫu $n_q \sim \mathcal{U}\{1,\dots,8\}$ cho 64 mẫu trong batch: tầng 1 luôn được dùng, tầng 8 chỉ khoảng $1/8$ số mẫu. Mỗi tầng $m$ được huấn luyện với tần suất $(M - m + 1)/M$, nên mạng dồn thông tin quan trọng nhất vào các tầng đầu.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.75\linewidth]{figures/viz/viz_quantizer_dropout.png}
+\caption{Quantizer dropout: tầng nào được dùng cho từng mẫu trong một batch (đỏ) và tỉ lệ sử dụng của mỗi tầng (trên). Mô phỏng tự chạy.}\label{fig:viz-dropout}
+\end{figure}
+
+\section{Quan hệ giữa SQNR và số bit trong VQ/RVQ}\label{sec:sqnr-bits}
+
+Với PCM đều, SQNR chỉ phụ thuộc số bit trên mẫu theo quy tắc $\approx 6{,}02$\,dB/bit~\cref{eq:sq-6db}. Câu hỏi đặt ra: với VQ/RVQ, thông số nào đóng vai trò ``số bit'' và ảnh hưởng tới SQNR như thế nào?
+
+\subsection{Mô hình lý thuyết}
+
+Theo lý thuyết lượng tử hóa tốc độ cao~\cite{gersho1992vector}, méo của bộ lượng tử $D$ chiều có dạng $D_{\mathrm{MSE}} \approx c\,\sigma^2\,2^{-2R}$, trong đó $R$ là số bit trên \emph{một chiều}. Với RVQ $M$ tầng, mỗi tầng $K$ từ mã, vector $D$ mẫu:
+\begin{equation}\label{eq:rvq-rate-per-sample}
+  R = \frac{M \log_2 K}{D}\ \ \text{(bit/mẫu)}, \qquad
+  \mathrm{SQNR} \approx 6{,}02\,R + G_{\mathrm{VQ}} + C\ \ \text{(dB)}.
+\end{equation}
+Hằng số $C$ phụ thuộc phân bố tín hiệu (như ở PCM), còn $G_{\mathrm{VQ}} \ge 0$ là độ lợi của VQ so với lượng tử vô hướng: lợi tương quan giữa các mẫu, lợi thích nghi mật độ (từ mã tập trung nơi dữ liệu dày) và lợi lấp đầy không gian (tối đa 1,53\,dB). Từ~\cref{eq:rvq-rate-per-sample} suy ra ảnh hưởng lý tưởng của từng thông số:
+\begin{itemize}
+  \item \textbf{Tăng $K$ gấp đôi} (thêm 1 bit/vector): SQNR tăng $6{,}02/D$\,dB; bộ nhớ và số phép so sánh tăng gấp đôi.
+  \item \textbf{Thêm một tầng ($M \to M+1$)}: SQNR tăng $6{,}02\log_2 K/D$\,dB; chi phí tăng tuyến tính.
+  \item \textbf{Tăng $D$ với cùng số bit/vector}: $R$ giảm nên SQNR giảm, đổi lại khai thác được nhiều tương quan hơn ($G_{\mathrm{VQ}}$ tăng).
+  \item \textbf{Mức sử dụng codebook}: số bit thực sự là entropy $H_m \le \log_2 K$~\cref{eq:codebook-entropy}; codebook sụp đổ làm giảm $R$ hiệu dụng và SQNR.
+\end{itemize}
+
+\subsection{Kiểm chứng thực nghiệm}
+
+Chúng tôi quét ba họ bộ lượng tử trên cùng dữ liệu giọng nói (\texttt{sweep\_sqnr\_bits.m}, 300 câu huấn luyện, 20 câu kiểm thử của người nói khác): PCM đều $b = 1..8$ bit trên dải $[-A, A]$ với $A = \max|x|$; VQ đơn tầng với $D \in \{2, 4, 8\}$ và $K = 2^2..2^{10}$; RVQ với $(D, K) \in \{(4,16), (8,256), (16,256)\}$ và $M = 1..8$. Kết quả ở \cref{fig:sqnr-bits,fig:rvq-stage-gain} và \cref{tab:sqnr-bits}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/out/fig_sqnr_bits.pdf}
+\caption{SQNR theo số bit trên mẫu $R$ cho PCM đều, VQ đơn tầng và RVQ trên giọng nói LibriSpeech (kết quả tự chạy). Đường nét đứt: công thức lý thuyết của PCM.}\label{fig:sqnr-bits}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.7\linewidth]{figures/out/fig_rvq_stage_gain.pdf}
+\caption{Độ lợi SQNR do tầng thứ $m$ của RVQ mang lại, so với mức lý tưởng $6{,}02\log_2K/D$\,dB (kết quả tự chạy).}\label{fig:rvq-stage-gain}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{SQNR (dB) tại cùng số bit trên mẫu.}\label{tab:sqnr-bits}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Bộ lượng tử & $R = 1$ & $R = 4$ & $R = 8$ \\
+\midrule
+PCM đều (đo / lý thuyết) & $-13{,}9$ / $-11{,}5$ & 6,4 / 6,6 & 31,7 / 30,7 \\
+VQ đơn tầng $D=2$ ($K=4$ khi $R=1$) & 5,9 & 23,1 & -- \\
+VQ đơn tầng $D=8$, $K=256$ (= RVQ 1 tầng) & 13,7 & -- & -- \\
+RVQ $D=4$, $K=16$ & 10,8 & 21,9 & 28,7 \\
+RVQ $D=8$, $K=256$ & 13,7 & 26,7 & 33,7 \\
+RVQ $D=16$, $K=256$ & -- & 25,1 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Nhận xét.}
+\begin{enumerate}
+  \item \textbf{PCM khớp lý thuyết.} Với $b \ge 4$, SQNR đo lệch lý thuyết dưới 1\,dB và độ dốc $\approx 6{,}3$\,dB/bit. Giọng nói có hệ số đỉnh $A/\sigma = 13$, làm PCM mất $20\log_{10}13 = 22{,}3$\,dB so với tín hiệu toàn thang: đây là lý do PCM rất kém ở số bit thấp.
+  \item \textbf{Cùng $R$, VQ vượt xa PCM.} Ở 1 bit/mẫu, PCM chỉ đạt $-13{,}9$\,dB, còn VQ $D=8$ đạt 13,7\,dB, tức $G_{\mathrm{VQ}} \approx 27$\,dB. Phần lớn đến từ việc VQ đặt từ mã theo phân bố thực của giọng nói (không lãng phí mức cho biên độ đỉnh hiếm gặp) và khai thác tương quan giữa các mẫu liền kề. $D$ càng lớn thì lợi càng lớn ở cùng $R$ (5,9 $\to$ 10,8 $\to$ 13,7\,dB với $D = 2, 4, 8$).
+  \item \textbf{Mỗi tầng RVQ cho ít hơn 6,02\,dB và giảm dần} (\cref{fig:rvq-stage-gain}). Với $D=8$, $K=256$ (lý tưởng 6,02\,dB/tầng), độ lợi giảm từ 5,96\,dB ở tầng 2 xuống 1,15\,dB ở tầng 8. Hai nguyên nhân: huấn luyện tham lam từng tầng không tối ưu đồng thời, và phần dư sau các tầng đầu gần như nhiễu trắng nên không còn tương quan để khai thác.
+  \item \textbf{RVQ hiệu quả nhất ở tốc độ thấp.} Do độ lợi giảm dần, ở $R = 8$ PCM (31,7\,dB) gần đuổi kịp RVQ $D=8$ (33,7\,dB) và đã vượt RVQ $D=4$ (28,7\,dB). Điều này lý giải vì sao codec neural chỉ dùng RVQ ở vùng bitrate thấp, nơi lợi thế của VQ là lớn nhất.
+\end{enumerate}
+
+\subsection{Áp dụng cho codec neural}
+
+Trong codec neural, lượng tử hóa nằm ở không gian ẩn nên số bit trên mỗi \emph{mẫu âm thanh} là $R = M\log_2 K / S$. Với $S = 320$, $M = 8$, $K = 1024$ thì $R = 0{,}25$ bit/mẫu, vùng mà PCM hoàn toàn vô dụng; codec vẫn hoạt động được nhờ encoder dồn năng lượng tín hiệu vào ít chiều, tương tự lợi mã hóa biến đổi. Sai số đầu ra gồm sai số của autoencoder và sai số lượng tử lan qua decoder; nếu coi hai thành phần độc lập:
+\begin{equation}\label{eq:snr-combine}
+  \frac{1}{\mathrm{SNR}_{\mathrm{ra}}} \approx \frac{1}{\mathrm{SNR}_{\mathrm{AE}}} + \frac{1}{\mathrm{SNR}_{q}},
+\end{equation}
+trong đó $\mathrm{SNR}_{\mathrm{AE}}$ là SNR của autoencoder không lượng tử (trần chất lượng: thêm tầng RVQ không thể vượt qua) và $\mathrm{SNR}_q$ tuân theo~\cref{eq:rvq-rate-per-sample} trong không gian ẩn. Vì codec tối ưu loss phổ/mel chứ không bám pha, SNR dạng sóng ở bitrate thấp có thể rất thấp trong khi chất lượng cảm nhận vẫn cao; do đó ở bản cuối chúng tôi sẽ báo cáo đồng thời SQNR trong không gian ẩn ($\mathbf{z}$ so với $\hat{\mathbf{z}}$) và ViSQOL ở đầu ra.
+
+\section{Thí nghiệm: sai số RVQ đi qua decoder neural}\label{sec:exp-decoder}
+
+Để kiểm chứng lý thuyết ở \cref{sec:error-prop} trước khi có codec hoàn chỉnh, chúng tôi xây dựng một \emph{codec neural thu nhỏ} trên MATLAB (\texttt{exp\_rvq\_error\_decoder.m}) và đo trực tiếp sai số lượng tử khi đi qua decoder.
+
+\subsection{Thiết lập}
+
+\begin{itemize}
+  \item \textbf{Mô hình:} khung $L = 64$ mẫu (4\,ms). Encoder là mạng MLP $64 \to 256 \to 256 \to D = 16$, decoder đối xứng $16 \to 256 \to 256 \to 64$ (LeakyReLU), huấn luyện MSE 12 epoch bằng vòng lặp \texttt{dlfeval}/\texttt{adamupdate} trên GPU. Autoencoder không lượng tử đạt $\mathrm{SNR}_{\mathrm{AE}} = 16{,}34$\,dB, là trần chất lượng.
+  \item \textbf{RVQ:} $K = 256$, $M = 8$ học trên latent tập huấn luyện. Mỗi tầng 8 bit cho 64 mẫu, tức 2\,kbps; trong không gian ẩn mỗi tầng thêm $8/16 = 0{,}5$ bit/chiều, độ lợi lý tưởng $3{,}01$\,dB/tầng.
+  \item \textbf{Dữ liệu:} LibriSpeech dev-clean, chia theo người nói; 546\,208 khung huấn luyện (300 câu), 30\,916 khung kiểm thử (20 câu, đã bỏ khung im lặng).
+  \item \textbf{Ba decoder:} $G_0$ là decoder của autoencoder, chưa từng thấy sai số lượng tử; $G_1$ là $G_0$ tinh chỉnh 8 epoch trên $\hat{\mathbf{z}}$ với quantizer dropout $n_q \sim \mathcal{U}\{1..8\}$; $G_2$ là $G_0$ tinh chỉnh riêng cho $n_q = 1$.
+\end{itemize}
+Đây là mô hình nhỏ tính theo từng khung (không có tích chập theo thời gian), nên SNR tuyệt đối thấp hơn codec thật; mục đích là kiểm tra các \emph{quan hệ} lý thuyết. Các phép đo sẽ được lặp lại trên codec SEANet hoàn chỉnh.
+
+\subsection{Kết quả}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/dec/dec_snr_vs_nq.png}
+\caption{SNR đầu ra theo số tầng cho ba decoder, SQNR trong không gian ẩn, trần autoencoder và dự đoán theo~\cref{eq:snr-combine-full} (chấm đỏ, gần như trùng đường $G_0$). Kết quả tự chạy.}\label{fig:dec-snr}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Sai số RVQ qua decoder chưa thích nghi $G_0$ (tập kiểm thử). $g$: độ lợi năng lượng của decoder trên sai số; ``tuyến tính'': $g$ tính bằng $\mathbf{J}\mathbf{r}$.}\label{tab:dec-unaware}
+\footnotesize
+\begin{tabular}{@{}ccccccccc@{}}
+\toprule
+$n_q$ & kbps & SQNR ẩn & SNR ra & Dự đoán~\cref{eq:snr-combine-full} & $\rho$ & $g$ (dB) & $g$ tuyến tính & Gauss cùng $\boldsymbol{\Sigma}_r$ \\
+\midrule
+1 & 2  & 6,57  & 2,73  & 2,76  & 0,012  & 5,76 & 5,98 & 1,95 \\
+2 & 4  & 8,75  & 4,51  & 4,54  & 0,011  & 6,06 & 6,22 & 4,18 \\
+3 & 6  & 10,32 & 5,87  & 5,90  & 0,011  & 6,15 & 6,25 & 5,72 \\
+4 & 8  & 12,50 & 7,79  & 7,80  & 0,001  & 6,19 & 6,27 & 7,76 \\
+6 & 12 & 15,75 & 10,42 & 10,41 & $-0{,}002$ & 6,20 & 6,22 & 10,48 \\
+8 & 16 & 18,64 & 12,42 & 12,40 & $-0{,}005$ & 6,15 & 6,16 & 12,50 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{(1) Hai nguồn lỗi cộng năng lượng đúng như dự đoán.} Tương quan giữa lỗi autoencoder và lỗi lượng tử chỉ $|\rho| \le 0{,}012$, và công thức~\cref{eq:snr-combine-full} dự đoán SNR đầu ra sai lệch không quá 0,03\,dB ở mọi số tầng (\cref{tab:dec-unaware}, \cref{fig:dec-snr}). Đầu ra bão hòa dưới trần 16,3\,dB: ở 8 tầng SQNR ẩn đã vượt trần (18,6\,dB) nhưng SNR đầu ra chỉ 12,4\,dB, vì đóng góp lượng tử $\mathrm{SNR}_q$ thấp hơn SQNR ẩn một hằng số $\approx 3{,}6$--$4{,}0$\,dB theo~\cref{eq:snrq-db}.
+
+\paragraph{(2) Decoder khuếch đại sai số một hằng số, đúng công thức vết.} Năng lượng lỗi đầu ra bằng khoảng $g \approx 6{,}1$\,dB (gấp $\approx 4$ lần) năng lượng $\mathbf{r}$, gần như không đổi theo số tầng. Từ phổ trị kỳ dị của Jacobian (\cref{fig:dec-sens}, trái), công thức~\cref{eq:trace-bound} với sai số đẳng hướng cho $10\log_{10}\overline{\sigma_i^2} = 6{,}13$\,dB, khớp với số đo. Dự đoán tuyến tính $\mathbf{J}\mathbf{r}$ lệch so với lỗi thật $-0{,}22$\,dB ở 1 tầng và chỉ $-0{,}02$\,dB ở 8 tầng: xấp xỉ Taylor~\cref{eq:err-taylor2} càng đúng khi sai số càng nhỏ.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/dec/dec_sensitivity.png}
+\caption{Trái: trị kỳ dị của Jacobian decoder (căn trị riêng của $\bar{\mathbf{M}}$), $\lambda_{\max}/\lambda_{\min} = 9{,}1$. Phải: tỉ phần năng lượng sai số RVQ theo từng hướng riêng của $\bar{\mathbf{M}}$. Kết quả tự chạy.}\label{fig:dec-sens}
+\end{figure}
+
+\paragraph{(3) Hướng của sai số quan trọng, nhưng RVQ không khai thác điều đó.} Decoder nhạy theo hướng mạnh nhất gấp $\lambda_{\max}/\lambda_{\min} = 9{,}1$ lần (9,6\,dB) hướng yếu nhất. Tuy nhiên năng lượng sai số RVQ trải gần đều trên 16 hướng (tỉ phần 3,7--11,8\,\%, so với mức đều 6,25\,\%), vì bộ mã hóa chọn từ mã theo khoảng cách Euclid trong không gian ẩn, không biết decoder nhạy theo hướng nào.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\linewidth]{figures/dec/dec_noise_type.png}
+\caption{SNR đầu ra của $G_0$ khi thay sai số RVQ bằng nhiễu Gauss cùng hiệp phương sai và nhiễu Gauss đẳng hướng cùng công suất. Kết quả tự chạy.}\label{fig:dec-noise}
+\end{figure}
+
+\paragraph{(4) Ở bitrate thấp, sai số RVQ không phải nhiễu Gauss.} Thay $\mathbf{r}$ bằng nhiễu Gauss cùng hiệp phương sai làm SNR đầu ra giảm 0,8\,dB ở 1 tầng (2,73 $\to$ 1,95\,dB), nhiễu đẳng hướng giảm 1,1\,dB (\cref{fig:dec-noise}); từ 4 tầng trở lên chênh lệch dưới 0,15\,dB. Lý giải: ở tốc độ thấp, sai số VQ bị chặn trong ô Voronoi và phụ thuộc vào tín hiệu~\cite{gray1998quantization}, trong khi nhiễu Gauss có đuôi dài đẩy decoder ra vùng phi tuyến; ở tốc độ cao, xấp xỉ tuyến tính đúng nên chỉ còn moment bậc hai quan trọng, đúng như~\cref{eq:trace-bound}. Hệ quả thực tiễn: huấn luyện decoder bằng nhiễu thay thế cùng công suất không mô phỏng đúng sai số ở bitrate thấp.
+
+\paragraph{(5) Tinh chỉnh decoder trên $\hat{\mathbf{z}}$ chỉ giúp ít, và decoder chuyên biệt phải đánh đổi.} $G_1$ (quantizer dropout) cải thiện tối đa 0,09\,dB so với $G_0$, và kém tới 0,07\,dB ở 7--8 tầng. $G_2$ (chuyên cho 1 tầng) tốt hơn 0,11\,dB ở 1 tầng nhưng kém 1,03\,dB ở 8 tầng (\cref{fig:dec-snr}). Hiện tượng ``decoder chuyên biệt tốt ở mức sai số đã học, kém ở mức khác'' khớp với phát hiện của DAC về xác suất dropout (\cref{fig:dac-dropout}). Mức cải thiện nhỏ cho thấy decoder MLP nhỏ này gần như đã ở giới hạn năng lực; codec tích chập lớn hơn được kỳ vọng hưởng lợi nhiều hơn.
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/dec/dec_energy.png}\caption{Năng lượng đầu ra so với gốc}\label{fig:dec-energy}\end{subfigure}\hfill
+\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/dec/dec_psd.png}\caption{Phổ trung bình}\label{fig:dec-psd}\end{subfigure}
+\caption{Hiện tượng làm mượt: (a) năng lượng đầu ra của $G_0$, $G_1$ và dự đoán MMSE~\cref{eq:mmse-energy}; (b) phổ trung bình theo khung của tín hiệu gốc và đầu ra. Kết quả tự chạy.}\label{fig:dec-smooth}
+\end{figure}
+
+\paragraph{(6) Đầu ra yếu hơn gốc và mất chi tiết tần số cao, đúng dự đoán MMSE.} Năng lượng đầu ra của $G_1$ hụt 2,1\,dB ở 1 tầng và 0,35\,dB ở 8 tầng (\cref{fig:dec-energy}). Xu hướng khớp~\cref{eq:mmse-energy} và sát dự đoán từ 5 tầng trở lên (lệch dưới 0,1\,dB); ở 1 tầng mức hụt thực tế (2,1\,dB) nhỏ hơn dự đoán cho decoder MMSE lý tưởng (3,3\,dB), cho thấy decoder nhỏ chưa đạt kỳ vọng có điều kiện. Phổ (\cref{fig:dec-psd}) cho thấy phần năng lượng mất đi tập trung ở tần số cao: từ 3 đến 5\,kHz, đầu ra ở 1 tầng thấp hơn gốc khoảng 15--18\,dB, trong khi dưới 1,25\,kHz chỉ thấp 1--3\,dB. Phần lớn suy hao tần số cao đến từ autoencoder (đường 8 tầng cũng thấp hơn gốc khoảng 12\,dB), lượng tử 1 tầng làm mất thêm 3--6\,dB. Đây chính là hiện tượng ``âm bị đục'' mà lý thuyết MMSE và đánh đổi méo--cảm nhận dự đoán.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/dec/dec_abs.png}
+\caption{Chọn từ mã theo sai số đầu ra (analysis-by-synthesis, AbS) so với láng giềng gần nhất trong không gian ẩn: SNR đầu ra (trái) và SQNR ẩn (phải), trên 3000 khung kiểm thử. Kết quả tự chạy.}\label{fig:dec-abs}
+\end{figure}
+
+\paragraph{(7) Chọn từ mã theo sai số đầu ra tốt hơn chọn theo không gian ẩn.} Với cách chọn analysis-by-synthesis~\cref{eq:abs}, SNR đầu ra tăng 1,05\,dB ở 1 tầng, 1,5--1,6\,dB ở 2--3 tầng và 0,35\,dB ở 8 tầng, trong khi SQNR ẩn \emph{giảm} 1,3--7,2\,dB (\cref{fig:dec-abs}). Đây là bằng chứng trực tiếp rằng tiêu chí ``gần nhất trong không gian ẩn'' của RVQ không trùng với tiêu chí chất lượng đầu ra khi decoder không đẳng hướng. Lợi ích lớn nhất ở bitrate thấp, nơi sai số lớn; cái giá là $K = 256$ lần chạy decoder cho mỗi tầng.
+
+\begin{table}[t]
+\centering
+\caption{Đối chiếu dự đoán lý thuyết (\cref{sec:error-prop}) với kết quả đo.}\label{tab:dec-verify}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{6.2cm}c@{}}
+\toprule
+\textbf{Dự đoán} & \textbf{Kết quả đo} & \textbf{Khớp?} \\
+\midrule
+Lỗi AE và lỗi lượng tử cộng năng lượng~\cref{eq:snr-combine-full} & Sai lệch $\le 0{,}03$\,dB, $|\rho| \le 0{,}012$ & Có \\
+SNR đầu ra bão hòa ở trần $\mathrm{SNR}_{\mathrm{AE}}$ & 12,4\,dB ở 8 tầng, dưới trần 16,3\,dB & Có \\
+Độ lợi decoder $g \approx$ vết~\cref{eq:trace-bound} & Đo 5,8--6,2\,dB; dự đoán 6,13\,dB & Có \\
+Xấp xỉ tuyến tính đúng hơn khi nhiều tầng & Lệch $-0{,}22 \to -0{,}02$\,dB & Có \\
+Mô hình nhiễu Gauss sai ở tốc độ thấp & Lệch 0,8--1,1\,dB ở 1 tầng, $< 0{,}15$\,dB từ 4 tầng & Có \\
+Decoder MMSE làm đầu ra yếu đi $1 - 1/\mathrm{SNR}$~\cref{eq:mmse-energy} & Cùng xu hướng; sát từ 5 tầng; ở 1 tầng hụt ít hơn & Một phần \\
+Mất chi tiết tần số cao & $-15$ đến $-18$\,dB ở 3--5\,kHz (1 tầng) & Có \\
+AbS: SQNR ẩn giảm, SNR ra tăng~\cref{eq:abs} & $+0{,}35$ đến $+1{,}6$\,dB SNR ra & Có \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{tab:dec-verify} tổng hợp: bảy trên tám dự đoán được xác nhận định lượng; dự đoán về năng lượng MMSE chỉ khớp xu hướng vì decoder nhỏ chưa đạt bộ ước lượng tối ưu. Hai hướng cải tiến rút ra cho codec chính: (i) theo dõi đồng thời SQNR ẩn, độ lợi $g$ và SNR đầu ra để biết lỗi nằm ở encoder, RVQ hay decoder; (ii) cân nhắc chọn từ mã có trọng số theo độ nhạy của decoder ở các tầng đầu, nơi lợi ích lớn nhất.
+
+\input{chapters/ch3_exp_train}
+
+\section{Từ RVQ dạng sóng đến codec neural}
+
+RVQ trực tiếp trên dạng sóng cần 16\,kbps cho mỗi tầng vì phải mã hóa 2000 vector/s. Codec neural giải quyết điều này bằng encoder tích chập (\cref{fig:codec-arch}): giảm tốc độ khung 320 lần (16\,kHz $\to$ 50 khung/s) và học một không gian tiềm ẩn $D$ chiều mà ở đó RVQ hiệu quả hơn nhiều. Với $K = 1024$, mỗi tầng chỉ tốn 0,5\,kbps, thấp hơn 32 lần so với baseline. Cấu hình dự kiến:
+
+\begin{table}[h]
+\centering
+\caption{Cấu hình codec neural RVQ dự kiến cài đặt trên MATLAB.}\label{tab:plan-config}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Thành phần & Cấu hình \\
+\midrule
+Encoder / Decoder & SEANet rút gọn, kênh $C=32 \to 512$, stride $2\cdot4\cdot5\cdot8 = 320$ \\
+Không gian tiềm ẩn & $D = 64$, 50 khung/s \\
+RVQ & $M = 8$, $K = 1024$, EMA $\gamma=0{,}99$, khởi tạo $k$-means, thay mã chết \\
+Huấn luyện & STE, quantizer dropout $n_q \sim \mathcal{U}\{1,\dots,8\}$, Adam \\
+Hàm mất mát & $L_1$ dạng sóng + STFT đa độ phân giải + mel đa thang + commitment ($\beta=0{,}25$) \\
+Bitrate & 0,5--4\,kbps (một mô hình cho mọi bitrate) \\
+Phần cứng & RTX 4060 8\,GB, MATLAB R2025b, Deep Learning Toolbox \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Kế hoạch đến hạn nộp}
+
+\begin{table}[h]
+\centering
+\caption{Tiến độ thực hiện.}\label{tab:timeline}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Thời gian & Công việc & Phụ trách & Trạng thái \\
+\midrule
+02/12 & Tổng quan tài liệu, cơ sở lý thuyết (Chương 1--2) & A & Hoàn thành \\
+02/12 & RVQ cổ điển trên MATLAB, thí nghiệm 2D và giọng nói & A & Hoàn thành \\
+02/12 & Huấn luyện đầu--cuối codec thu nhỏ, log từng bước (\cref{sec:exp-train}) & A & Hoàn thành \\
+03--06/12 & Codec tích chập đầy đủ, huấn luyện trên GPU (Chương 4) & B & Đang làm \\
+03--06/12 & Bộ đánh giá SNR/ViSQOL/entropy, baseline, ablation (Chương 5) & C & Đang làm \\
+06--07/12 & Đánh giá codec đầy đủ, so sánh baseline & B, C & Kế hoạch \\
+07--08/12 & Thử GAN (tùy chọn), hoàn thiện báo cáo và slide & A, B, C & Kế hoạch \\
+09/12 & Nộp báo cáo cuối & & \\
+\bottomrule
+\end{tabular}
+\end{table}
