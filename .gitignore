@@ -35,3 +35,8 @@ results/*.err
 results/*.log
 
 __pycache__/
+
+# Chạy codec trên máy cá nhân
+runs/
+results_local/
+*.pt

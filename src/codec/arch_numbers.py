@@ -1,49 +1,50 @@
-"""Tính số tham số, trường tiếp nhận, tốc độ khung và bitrate của codec tích chập dự kiến (Bảng 4.1, 4.2).
-Chạy: python src/codec/arch_numbers.py  -> in bảng; thay đổi kiến trúc thì sửa CFG và chạy lại."""
-CFG = dict(fs=16000, C0=32, strides=[2, 4, 5, 8], dil=[1, 3, 9], k_res=7, k_in=7, k_out=3, D=64, K=1024, M=8)
+"""Số tham số theo khối, trường tiếp nhận và bitrate của codec tích chập thật (model.py) cho Bảng 4.1, 4.2.
+Chạy (cần torch, thường trên máy chủ): python arch_numbers.py --out ../../results  -> results/codec_arch.csv"""
+import argparse, csv, os
+import torch
+from model import EncodecSpeech, SConv
 
 
-def conv(k, cin, cout):
-    return k * cin * cout + cout
+def n(m):
+    return sum(p.numel() for p in m.parameters())
 
 
-def model(c):
-    C, enc, rf, jump = c["C0"], [], 1, 1
-    enc.append(("Conv đầu vào", conv(c["k_in"], 1, C), C, c["fs"]))
-    rf += c["k_in"] - 1
-    rate = c["fs"]
-    for s in c["strides"]:
-        p = 0
-        for d in c["dil"]:
-            p += conv(c["k_res"], C, C) + conv(1, C, C)
-            rf += (c["k_res"] - 1) * d * jump
-        p += conv(2 * s, C, 2 * C)
-        rf += (2 * s - 1) * jump
-        jump *= s
-        rate /= s
-        enc.append((f"Khối stride {s}", p, 2 * C, rate))
-        C *= 2
-    enc.append(("Conv ra latent", conv(c["k_out"], C, c["D"]), c["D"], rate))
-    rf += (c["k_out"] - 1) * jump
-    n_enc = sum(r[1] for r in enc)
-    # decoder đối xứng: conv vào, 4 khối (ConvTranspose + 3 residual), conv ra
-    n_dec = conv(c["k_in"], c["D"], C)
-    for s in reversed(c["strides"]):
-        n_dec += conv(2 * s, C, C // 2)
-        C //= 2
-        n_dec += sum(conv(c["k_res"], C, C) + conv(1, C, C) for _ in c["dil"])
-    n_dec += conv(c["k_in"], C, 1)
-    return enc, n_enc, n_dec, rf, rate
+def receptive_field(enc):
+    rf, jump = 1, 1  # chỉ phần tích chập (LSTM nhìn toàn bộ quá khứ); công thức đệ quy rf += (k_eff - 1) * jump, jump *= stride
+    for mod in enc.modules():
+        if isinstance(mod, SConv):
+            rf += (mod.k - 1) * mod.d * jump
+            jump *= mod.s
+    return rf
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--out", default="results")
+    a = p.parse_args()
+    rows = []
+    for C in (16, 32, 64):
+        m = EncodecSpeech(C=C)
+        L = list(m.enc.net)
+        # Encoder.net = [conv vào] + 4×[ResUnit, ELU, conv bước] + [LSTM, ELU, conv ra latent]
+        blocks = [("Conv vào k=7", L[:1])] + [(f"ResUnit + Conv bước {r}", L[1 + 3 * i: 4 + 3 * i])
+                                            for i, r in enumerate((2, 4, 5, 8))]
+        blocks += [("LSTM 2 lớp", L[13:14]), ("Conv ra latent k=7", L[14:])]
+        for name, mods in blocks:
+            rows.append({"C": C, "khoi": name, "params": sum(n(x) for x in mods)})
+        rows.append({"C": C, "khoi": "encoder", "params": n(m.enc)})
+        rows.append({"C": C, "khoi": "decoder", "params": n(m.dec)})
+        rows.append({"C": C, "khoi": "tong", "params": n(m)})
+        rows.append({"C": C, "khoi": "truong_tiep_nhan_conv_mau", "params": receptive_field(m.enc)})
+        assert sum(r["params"] for r in rows[-11:-4]) == n(m.enc)
+    os.makedirs(a.out, exist_ok=True)
+    with open(os.path.join(a.out, "codec_arch.csv"), "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, rows[0].keys()); w.writeheader(); w.writerows(rows)
+    for r in rows:
+        print(f"C={r['C']:2d} {r['khoi']:24s} {r['params']:>12,d}")
+    m = EncodecSpeech()
+    print("kbps theo n_q:", [m.kbps(q) for q in (1, 2, 4, 8, 16)])  # sổ mã không phải tham số học (buffer EMA)
 
 
 if __name__ == "__main__":
-    enc, n_enc, n_dec, rf, rate = model(CFG)
-    for name, p, ch, r in enc:
-        print(f"{name:16s} kênh ra {ch:4d}  tốc độ {r:8.0f} khung/s  tham số {p:>10,d}")
-    print(f"Encoder {n_enc:,d}  Decoder {n_dec:,d}  Tổng {n_enc + n_dec:,d}")
-    print(f"Trường tiếp nhận encoder: {rf} mẫu = {1000 * rf / CFG['fs']:.1f} ms; hop {CFG['fs'] / rate:.0f} mẫu")
-    bits = 10 if CFG["K"] == 1024 else CFG["K"].bit_length() - 1
-    for nq in range(1, CFG["M"] + 1):
-        print(f"n_q={nq}: {rate * nq * bits / 1000:.1f} kbps")
-    print(f"Sổ mã: {CFG['M']}x{CFG['K']}x{CFG['D']} = {CFG['M'] * CFG['K'] * CFG['D']:,d} số")
-    assert rate == 50 and abs(rate * bits - 500) < 1e-9
+    main()

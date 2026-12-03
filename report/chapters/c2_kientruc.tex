@@ -1,0 +1,192 @@
+\chapter{Kiến trúc hệ thống codec}\label{ch:kientruc}
+
+Chương này trình bày toàn cảnh hệ thống trước khi đi vào cách học (\cref{ch:huanluyen}) và bộ lượng tử (\cref{ch:rvq}): tín hiệu đi qua những khối nào, kích thước thay đổi ra sao, bitrate được quyết định thế nào, và codec cụ thể mà đề tài cài đặt.
+
+Để thống nhất ký hiệu xuyên suốt báo cáo, ta gọi $x[n]$ (hay vector đoạn tín hiệu $\mathbf{x} \in \mathbb{R}^T$) là tín hiệu âm thanh gốc và $\hat{x}[n]$ ($\hat{\mathbf{x}}$) là tín hiệu tái tạo; $\mathbf{z} \in \mathbb{R}^D$ (và $\mathbf{z}_t \in \mathbb{R}^D$ tại khung thời gian $t$) là vector đầu vào của bộ lượng tử hóa trong không gian $D$ chiều; $M$ là số tầng lượng tử hóa của RVQ; $K$ là kích thước sổ mã (số từ mã) của mỗi tầng; $\mathcal{C}_m = \{\mathbf{e}_{m,1}, \dots, \mathbf{e}_{m,K}\} \subset \mathbb{R}^D$ là sổ mã tầng thứ $m$; và $\operatorname{sg}(\cdot)$ là toán tử chặn gradient (stop-gradient).
+
+\section{Kiến trúc codec âm thanh mạng neural}\label{sec:codec-arch}
+%==============================================================================
+
+Một codec âm thanh mạng neural đầu--cuối điển hình gồm ba mô-đun liên kết chặt chẽ: \textbf{bộ mã hóa} (encoder) $E$, \textbf{bộ lượng tử hóa vector dư} (RVQ) $Q_{\mathrm{RVQ}}$ đặt tại nút thắt tiềm ẩn, và \textbf{bộ giải mã} (decoder) $G$ (\cref{fig:codec-arch}). Phần lớn các codec hiện đại như SoundStream~\cite{zeghidour2021soundstream}, EnCodec~\cite{defossez2022encodec} và DAC~\cite{kumar2023dac} đều kế thừa kiến trúc mạng tích chập 1D đối xứng trên miền dạng sóng từ \textbf{SEANet}~\cite{tagliasacchi2020seanet}.
+
+\begin{figure}[t]\centering\input{figures/fig_codec_arch.tex}\caption{Kiến trúc tổng quát của codec âm thanh mạng neural kiểu SEANet: bộ mã hóa tích chập 1D giảm mẫu theo các bước trượt $S_1,\dots,S_L$ để tạo chuỗi vector tiềm ẩn $\mathbf{z}_t \in \mathbb{R}^D$, khối RVQ $M$ tầng rời rạc hóa thành các chỉ số $(k_{t,1},\dots,k_{t,M})$, và bộ giải mã đối xứng dùng tích chập chuyển vị tái tạo dạng sóng $\hat{x}[n]$.}\label{fig:codec-arch}\end{figure}
+
+\subsection{Bộ mã hóa tích chập 1D (Encoder)}
+
+Bộ mã hóa nhận trực tiếp chuỗi mẫu sóng đầu vào $\mathbf{x} \in \mathbb{R}^{1 \times T}$ ở tần số lấy mẫu $f_s$ và ánh xạ thành chuỗi vector đặc trưng tiềm ẩn $\mathbf{Z} = [\mathbf{z}_1, \dots, \mathbf{z}_{T'}] \in \mathbb{R}^{D \times T'}$ có tốc độ khung thấp hơn nhiều. Cấu trúc tiêu chuẩn kiểu SEANet gồm:
+\begin{enumerate}
+    \item \textbf{Tầng tích chập đầu vào:} Tích chập 1D chiếu từ $1$ kênh âm thanh lên $C$ kênh cơ sở (ví dụ $C = 32$ hoặc $64$).
+    \item \textbf{Chuỗi $L$ khối mã hóa (encoder blocks):} Mỗi khối $l \in \{1, \dots, L\}$ bao gồm các \emph{đơn vị phần dư tích chập giãn} (dilated residual units) nối tiếp với hệ số giãn tăng theo lũy thừa (chẳng hạn $d \in \{1, 3, 9\}$ trong SoundStream/SEANet), giúp mở rộng trường tiếp nhận thời gian (receptive field) nhanh chóng mà không tăng đột biến số tham số, đồng thời ổn định dòng gradient nhờ kết nối tắt (skip connection). Cuối mỗi khối là một tầng tích chập 1D có bước trượt (strided convolution) với bước trượt $S_l$ và kích thước nhân $2 S_l$, vừa giảm chiều dài thời gian đi $S_l$ lần vừa tăng gấp đôi số kênh đặc trưng.
+    \item \textbf{Tầng mô hình hóa ngữ cảnh (tùy chọn) và tầng chiếu đầu ra:} Một số biến thể như EnCodec~\cite{defossez2022encodec} chèn thêm mạng LSTM hai tầng để nắm bắt phụ thuộc dài hạn trước khi chiếu về số chiều nút thắt $D$ bằng một tầng tích chập 1D cuối cùng. Để hỗ trợ truyền phát thời gian thực độ trễ thấp (streaming), toàn bộ các tầng tích chập có thể dùng đệm nhân quả (causal padding), chỉ phụ thuộc vào mẫu hiện tại và quá khứ~\cite{zeghidour2021soundstream,defossez2022encodec}.
+\end{enumerate}
+
+Tổng hệ số giảm mẫu thời gian của bộ mã hóa là tích các bước trượt:
+\begin{equation}\label{eq:total-stride}
+    S = \prod_{l=1}^{L} S_l, \qquad T' = \frac{T}{S}, \qquad f_r = \frac{f_s}{S}.
+\end{equation}
+Ví dụ, với dãy bước trượt kinh điển $(S_1, S_2, S_3, S_4) = (2, 4, 5, 8)$ như trong SoundStream~\cite{zeghidour2021soundstream} và EnCodec~\cite{defossez2022encodec}, ta có tổng hệ số nén thời gian $S = 2 \times 4 \times 5 \times 8 = 320$:
+\begin{itemize}
+    \item Ở tần số lấy mẫu giọng nói $f_s = 16\text{ kHz}$ (phạm vi đề tài), tốc độ khung tiềm ẩn là $f_r = 16\,000 / 320 = 50\text{ khung/s}$, tức mỗi vector $\mathbf{z}_t \in \mathbb{R}^D$ đại diện cho đúng $20\text{ ms}$ âm thanh.
+    \item Ở $f_s = 24\text{ kHz}$ (cấu hình gốc của SoundStream và EnCodec 24 kHz), $f_r = 24\,000 / 320 = 75\text{ khung/s}$ (mỗi khung $13{,}33\text{ ms}$).
+\end{itemize}
+
+\subsection{Hoạt động chi tiết của từng khối}\label{sec:block-detail}
+
+\Cref{fig:soundstream-overview} là sơ đồ tổng thể của SoundStream do chính các tác giả công bố: khi huấn luyện, toàn bộ encoder, RVQ và decoder được tối ưu đồng thời, số tầng $N_q$ được chọn ngẫu nhiên (quantizer dropout); khi suy luận, encoder và RVQ chạy ở phía phát, chỉ dòng bit được truyền đi, decoder chạy ở phía thu. \Cref{fig:soundstream-blocks} mô tả bên trong từng khối. Dưới đây giải thích từng khối làm gì với tín hiệu.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/papers/soundstream_fig2.png}
+\caption{Sơ đồ huấn luyện và suy luận của SoundStream. \emph{Nguồn: Zeghidour và cộng sự~\cite{zeghidour2021soundstream}, Hình~2.}}\label{fig:soundstream-overview}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/papers/soundstream_fig3.png}
+\caption{Cấu trúc chi tiết encoder, decoder, EncoderBlock, DecoderBlock và ResidualUnit của SoundStream ($C$: số kênh cơ sở, $S$: stride, $K$: số chiều nhúng). \emph{Nguồn: Zeghidour và cộng sự~\cite{zeghidour2021soundstream}, Hình~3.}}\label{fig:soundstream-blocks}
+\end{figure}
+
+\paragraph{(1) ResidualUnit: tích chập giãn có kết nối tắt.} Mỗi đơn vị gồm tích chập 1D nhân $k=7$ với hệ số giãn $d$, tiếp theo là tích chập $1\times1$, và cộng với đầu vào qua kết nối tắt:
+\begin{equation}\label{eq:residual-unit}
+  \mathbf{y} = \mathbf{h} + \mathrm{Conv}_{1\times1}\!\big(\sigma(\mathrm{Conv}_{k=7,\,d}(\sigma(\mathbf{h})))\big),
+\end{equation}
+với $\sigma$ là hàm kích hoạt phi tuyến (ELU trong SoundStream). Tích chập giãn lấy mẫu cách nhau $d$ vị trí, nên với cùng số trọng số, ba đơn vị $d = 1, 3, 9$ nhìn được một cửa sổ rất rộng. Với nhân $k$, trường tiếp nhận của ba đơn vị là $1 + (k-1)(1+3+9)$, tức 27 mẫu khi $k = 3$ (\cref{fig:dilation}) và 79 mẫu khi $k = 7$. Kết nối tắt giúp gradient truyền ổn định và cho phép mỗi đơn vị chỉ học ``phần hiệu chỉnh'' của đặc trưng.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/out/fig_dilation.pdf}
+\caption{Trường tiếp nhận của ba tích chập giãn liên tiếp ($d = 1, 3, 9$, minh họa với nhân 3): một đầu ra (đỏ, trên cùng) phụ thuộc vào 27 mẫu đầu vào dù mỗi lớp chỉ có 3 trọng số trên một kênh. Vẽ mới.}\label{fig:dilation}
+\end{figure}
+
+\paragraph{(2) EncoderBlock: giảm tốc độ thời gian, tăng số kênh.} Sau ba ResidualUnit là một tích chập có stride $S$ (nhân $2S$): cứ $S$ bước thời gian chỉ giữ lại một, đồng thời số kênh tăng gấp đôi. Như vậy thông tin ``theo thời gian'' được chuyển dần thành thông tin ``theo kênh''. Với stride $2\cdot4\cdot5\cdot8$, một khung 20\,ms (320 mẫu) biến thành đúng một vector (\cref{fig:downsample}). Tầng tích chập cuối chiếu 512 kênh xuống $D = 64$ chiều: 320 giá trị đầu vào được biểu diễn bằng 64 số thực trước khi lượng tử, đây là bước nén đầu tiên và quyết định ``trần chất lượng'' của codec.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/out/fig_downsample.pdf}
+\caption{Kích thước tensor ứng với một khung 20\,ms khi đi qua encoder cấu hình $C = 32$, stride $2\cdot4\cdot5\cdot8$, $D = 64$: chiều thời gian co lại 320 lần, chiều kênh tăng rồi được chiếu xuống $D$. Vẽ mới.}\label{fig:downsample}
+\end{figure}
+
+\paragraph{(3) RVQ: rời rạc hóa từng vector.} Mỗi $\mathbf{z}_t$ được lượng tử độc lập theo \cref{alg:rvq-enc-dec}: tầng 1 chọn từ mã gần nhất với $\mathbf{z}_t$, các tầng sau lượng tử phần dư. Đây là khối duy nhất làm \emph{mất} thông tin không thể khôi phục; mọi khối khác là phép biến đổi liên tục. Đầu ra truyền đi chỉ là $M$ chỉ số 10 bit cho mỗi 20\,ms.
+
+\paragraph{(4) DecoderBlock: đảo ngược quá trình.} Tích chập chuyển vị với stride $S$ chèn thêm $S-1$ bước thời gian giữa hai vector rồi nội suy có học, sau đó ba ResidualUnit làm mịn kết quả; số kênh giảm một nửa mỗi khối. Decoder không ``giải nén'' chính xác như ZIP mà \emph{tổng hợp} lại một dạng sóng hợp lý từ các vector đã lượng tử; vì vậy chất lượng phụ thuộc mạnh vào việc decoder được huấn luyện để chịu sai số lượng tử (\cref{sec:error-prop}).
+
+\subsection{Nút thắt RVQ và bộ giải mã đối xứng (Decoder)}
+
+Tại từng bước thời gian tiềm ẩn $t = 1, \dots, T'$, khối RVQ $M$ tầng lượng tử hóa độc lập vector $\mathbf{z}_t \in \mathbb{R}^D$ thành $M$ chỉ số rời rạc $(k_{t,1}, \dots, k_{t,M})$ và trả về vector tái tạo $\hat{\mathbf{z}}_t = \sum_{m=1}^{M} \mathbf{e}_{m, k_{t,m}}$. Chuỗi $\hat{\mathbf{Z}} = [\hat{\mathbf{z}}_1, \dots, \hat{\mathbf{z}}_{T'}]$ sau đó đi qua bộ giải mã $G$ có cấu trúc đối xứng gương với bộ mã hóa:
+\begin{itemize}
+    \item Tầng tích chập chiếu từ $D$ kênh lên số kênh lớn nhất của khối giải mã đầu tiên.
+    \item $L$ khối giải mã nối tiếp, mỗi khối bắt đầu bằng một tầng \emph{tích chập chuyển vị 1D} (transposed convolution) với thứ tự bước trượt đảo ngược (ví dụ $8, 5, 4, 2$) để tăng mẫu (upsampling) và giảm một nửa số kênh, theo sau bởi các đơn vị phần dư tích chập giãn tương ứng.
+    \item Tầng tích chập cuối cùng đưa về $1$ kênh dạng sóng (có thể kèm hàm kích hoạt $\tanh$ hoặc không chặn biên tùy chuẩn hóa biên độ) để tạo tín hiệu tái tạo $\hat{\mathbf{x}} \in \mathbb{R}^{1 \times T}$.
+\end{itemize}
+
+\subsection{Công thức tính tốc độ bit (Bitrate)}
+
+Khi mã hóa độ dài cố định mỗi chỉ số bằng $\log_2 K$ bit (với $K$ là lũy thừa của $2$), tốc độ bit danh định của codec được xác định chính xác bởi tích của tốc độ khung, số tầng RVQ và số bit mỗi chỉ số:
+\begin{equation}\label{eq:codec-bitrate}
+    R_b = f_r \cdot M \cdot \log_2 K = \frac{f_s}{S} \cdot M \cdot \log_2 K \quad (\text{bit/s}).
+\end{equation}
+Áp dụng~\cref{eq:codec-bitrate} cho cấu hình mục tiêu của đề tài với $f_s = 16\text{ kHz}$, $S = 320$ ($f_r = 50\text{ khung/s}$) và $K = 1024$ ($\log_2 K = 10\text{ bit/tầng}$), mỗi tầng RVQ đóng góp đúng $50 \times 10 = 500\text{ bit/s} = 0{,}5\text{ kbps}$. Do đó:
+\begin{itemize}
+    \item Với $M = 1$ tầng: $R_b = 50 \times 1 \times 10 = 500\text{ bps} = 0{,}5\text{ kbps}$ (tỷ lệ nén $512\times$ so với PCM 16-bit $256\text{ kbps}$).
+    \item Với $M = 2$ tầng: $R_b = 1{,}0\text{ kbps}$.
+    \item Với $M = 4$ tầng: $R_b = 2{,}0\text{ kbps}$.
+    \item Với $M = 8$ tầng: $R_b = 50 \times 8 \times 10 = 4000\text{ bps} = 4{,}0\text{ kbps}$ (tỷ lệ nén $64\times$ so với PCM 16-bit).
+\end{itemize}
+Công thức~\cref{eq:codec-bitrate} cho thấy rõ ba đòn bẩy thiết kế khi cân bằng chất lượng và độ nén: hệ số giảm mẫu $S$, số tầng $M$, và kích thước sổ mã $K$.
+
+
+\section{Cấu hình codec của đề tài}\label{sec:codec-design}
+
+\Cref{sec:rvq-classic} cho thấy RVQ trên dạng sóng tốn 16\,kbps mỗi tầng vì phải mã hóa 2000 vector mỗi giây. Chương này cài đặt codec theo khung EnCodec~\cite{defossez2022encodec} rút gọn cho thoại 16\,kHz: encoder tích chập giảm tốc độ khung 320 lần, còn 50 vector/s, nên với $K=1024$ mỗi tầng RVQ chỉ tốn $50\times10=500$\,bit/s. Mã nguồn viết bằng PyTorch (\texttt{src/codec/}) để huấn luyện được trên GPU của nhóm; quy trình huấn luyện vẫn là 8 bước của \cref{sec:train-steps}, chỉ khác ở hàm $E_\theta$, $G_\phi$ và hàm mất mát.
+
+
+Encoder gồm một tích chập đầu vào $C$ kênh, bốn khối giảm mẫu với bước $s = 2, 4, 5, 8$ (tích $=320$), một LSTM hai lớp có nối tắt và một tích chập chiếu xuống latent $D=128$ chiều. Mỗi khối giảm mẫu gồm một khối dư (residual unit) rồi một tích chập bước $s$, nhân $2s$, nhân đôi số kênh. Decoder đối xứng: tích chập vào, LSTM, bốn khối gồm tích chập chuyển vị bước $s$ rồi một khối dư, và tích chập ra một kênh. Hàm kích hoạt ELU, mọi lớp tích chập dùng chuẩn hóa trọng số (weight normalization). So với SoundStream ở \cref{sec:block-detail}, đây là cấu hình của EnCodec: mỗi khối chỉ một khối dư (thay vì ba, $d = 1,3,9$) và có thêm LSTM để mở rộng ngữ cảnh thời gian. RVQ có 16 tầng, mỗi tầng $K=1024$ từ mã. Ba cỡ mô hình được huấn luyện, chỉ khác số kênh gốc $C$ (\cref{tab:codec-arch}).
+
+\begin{table}[h]
+\centering
+\caption{Số tham số của encoder theo khối, cho ba cỡ $C$ (decoder đối xứng). Tốc độ khung tính cho $f_s = 16$\,kHz.}\label{tab:codec-arch}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Khối & Tốc độ (khung/s) & $C=16$ & $C=32$ & $C=64$ \\
+\midrule
+Conv1D $k=7$ & 16\,000 & 144 & 288 & 576 \\
+Khối dư + Conv bước 2 & 8\,000 & 2\,960 & 11\,552 & 45\,632 \\
+Khối dư + Conv bước 4 & 2\,000 & 19\,744 & 78\,400 & 312\,448 \\
+Khối dư + Conv bước 5 & 400 & 94\,784 & 377\,984 & 1\,509\,632 \\
+Khối dư + Conv bước 8 & 50 & 574\,592 & 2\,296\,064 & 9\,179\,648 \\
+LSTM 2 lớp ($16C$ kênh) & 50 & 1\,052\,672 & 4\,202\,496 & 16\,793\,600 \\
+Conv1D $k=7$ ra latent $D=128$ & 50 & 229\,632 & 459\,008 & 917\,760 \\
+\midrule
+Encoder & & 1,97\,M & 7,43\,M & 28,76\,M \\
+Tổng (encoder + decoder) & & 3,95\,M & 14,85\,M & 57,52\,M \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ba hệ quả của thiết kế này:
+\begin{itemize}
+  \item \textbf{Ngữ cảnh thời gian:} riêng các lớp tích chập có trường tiếp nhận 2\,718 mẫu ($\approx170$\,ms), còn LSTM nhìn toàn bộ quá khứ của câu. Đây là khác biệt cốt lõi so với codec MLP thu nhỏ, vốn chỉ nhìn đúng 64 mẫu của khung mình.
+  \item \textbf{Phần lớn tham số nằm ở tốc độ thấp:} LSTM và khối bước 8 chiếm 82, 88 và 90\,\% tham số encoder (C16, C32, C64) nhưng chạy ở 50 khung/s, nên chi phí tính toán nhỏ hơn nhiều so với số tham số gợi ý. Nhân đôi $C$ làm số tham số tăng khoảng bốn lần.
+  \item \textbf{Bitrate co giãn theo $n_q$} (\cref{tab:codec-bitrate}): một mô hình duy nhất, huấn luyện với quantizer dropout, phục vụ 0,5--8\,kbps. Sổ mã gồm $16\times1024\times128 \approx 2{,}1$ triệu số (8\,MB ở single precision), phải có ở cả bộ phát và bộ thu; sổ mã cập nhật bằng EMA nên không tính vào số tham số học ở \cref{tab:codec-arch}.
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\caption{Bitrate theo số tầng RVQ dùng khi suy luận ($K=1024$, 50 khung/s). Các giá trị $n_q$ này cũng là tập lấy mẫu của quantizer dropout khi huấn luyện.}\label{tab:codec-bitrate}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+$n_q$ & 1 & 2 & 4 & 8 & 16 \\
+\midrule
+Bitrate (kbps) & 0,5 & 1 & 2 & 4 & 8 \\
+Bit/mẫu âm thanh & 0,031 & 0,063 & 0,125 & 0,25 & 0,5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{So sánh các codec âm thanh mạng neural tiêu biểu}\label{sec:codec-comparison}
+%==============================================================================
+
+Ba công trình nền tảng định hình thế hệ codec âm thanh mạng neural dùng RVQ là \textbf{SoundStream}~\cite{zeghidour2021soundstream}, \textbf{EnCodec}~\cite{defossez2022encodec} và \textbf{DAC}~\cite{kumar2023dac}. \Cref{tab:codec-compare} tổng hợp có hệ thống (\cref{fig:encodec-arch} là sơ đồ kiến trúc EnCodec, có thể so với \cref{fig:soundstream-overview} của SoundStream) các thông số kỹ thuật đã được kiểm chứng trực tiếp từ các công bố gốc của ba mô hình này.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/papers/encodec_fig1.png}
+\caption{Kiến trúc EnCodec: encoder--decoder tích chập (có LSTM), bộ lượng tử RVQ, mô hình Transformer nhỏ để mã hóa entropy chỉ số, và discriminator MS-STFT; $\ell_t$, $\ell_s$ là loss tái tạo miền thời gian và miền phổ, $\ell_g$, $\ell_d$ là loss đối kháng của generator và discriminator, $\ell_w$ là commitment loss, $\ell_l$ là loss của mô hình ngôn ngữ. \emph{Nguồn: Défossez và cộng sự~\cite{defossez2022encodec}, Hình~1.}}\label{fig:encodec-arch}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{So sánh thông số kiến trúc và huấn luyện của ba codec âm thanh neural dùng RVQ tiêu biểu: SoundStream, EnCodec và DAC (tổng hợp từ các công bố gốc).}\label{tab:codec-compare}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}p{3.9cm}@{}}
+\toprule
+\textbf{Đặc trưng} & \textbf{SoundStream~\cite{zeghidour2021soundstream}} & \textbf{EnCodec~\cite{defossez2022encodec}} & \textbf{DAC~\cite{kumar2023dac}} \\
+\midrule
+Năm công bố & 2021 (arXiv) / 2022 (IEEE/ACM TASLP) & 2022 (arXiv) / 2023 (TMLR) & 2023 (NeurIPS Spotlight) \\
+\addlinespace[3pt]
+Tần số lấy mẫu $f_s$ & $24\text{ kHz}$ (mono) & $24\text{ kHz}$ (mono, nhân quả); $48\text{ kHz}$ (stereo, không nhân quả) & $16\text{ kHz}$, $24\text{ kHz}$, $44{,}1\text{ kHz}$ (âm thanh phổ quát) \\
+\addlinespace[3pt]
+Tốc độ khung tiềm ẩn $f_r$ & $75\text{ Hz}$ (bước trượt $2\cdot 4\cdot 5\cdot 8 = 320$) & $75\text{ Hz}$ ($24\text{ kHz}$, stride $320$); $150\text{ Hz}$ ($48\text{ kHz}$) & $\approx 86{,}1\text{ Hz}$ ($44{,}1\text{ kHz}$, bước trượt $2\cdot 4\cdot 8\cdot 8 = 512$); $75\text{ Hz}$ ($24\text{ kHz}$, stride $320$) \\
+\addlinespace[3pt]
+Số tầng codebook $M$ & Tối đa $24$ tầng (ứng với $3$--$18\text{ kbps}$) & Tối đa $32$ tầng ($24\text{ kHz}$); tối đa $16$ tầng ($48\text{ kHz}$) & $9$ tầng ($44{,}1\text{ kHz}$ ở $\approx 8\text{ kbps}$); có cấu hình $12$/$32$ tầng \\
+\addlinespace[3pt]
+Kích thước codebook $K$ & $1024$ ($10\text{ bit/tầng}$) & $1024$ ($10\text{ bit/tầng}$) & $1024$ ($10\text{ bit/tầng}$) \\
+\addlinespace[3pt]
+Dải bitrate & $3$--$18\text{ kbps}$ (co giãn bằng quantizer dropout) & $1{,}5;\ 3;\ 6;\ 12;\ 24\text{ kbps}$ ($24\text{ kHz}$); $3$--$24\text{ kbps}$ ($48\text{ kHz}$) & $\approx 8\text{ kbps}$ ở $44{,}1\text{ kHz}$ (nén $\approx 90\times$); hỗ trợ đa bitrate \\
+\addlinespace[3pt]
+Cơ chế cập nhật codebook & EMA ($\gamma = 0{,}99$) + khởi tạo $k$-means + thay thế mã chết & EMA ($\gamma = 0{,}99$) + khởi tạo $k$-means + thay thế mã chết & Học bằng gradient với mã phân rã chiều thấp ($d=8$) + chuẩn hóa $L_2$ \\
+\addlinespace[3pt]
+Bộ phân biệt (Discriminator) & Waveform đa thang (kiểu MelGAN) + STFT 2D & MS-STFT đơn nhất (phổ phức nhiều độ phân giải) & MPD (HiFi-GAN) + MRD (đa độ phân giải STFT) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Quan sát tiến trình phát triển từ \cref{tab:codec-compare}, có thể rút ra ba xu hướng kỹ thuật rõ rệt:
+\begin{enumerate}
+    \item \textbf{Ổn định hóa và tối đa hóa hiệu suất sổ mã:} SoundStream và EnCodec dựa vào EMA kết hợp khởi tạo $k$-means và thay thế từ mã chết; tuy nhiên, ở các tầng sâu ($m$ lớn) vẫn dễ gặp hiện tượng sụt giảm tỷ lệ sử dụng mã. DAC giải quyết tận gốc bằng mã phân rã chiều thấp kết hợp chuẩn hóa $L_2$, đạt mức sử dụng gần $100\%$ ở mọi tầng và cho phép nén âm thanh toàn dải $44{,}1\text{ kHz}$ xuống $\approx 8\text{ kbps}$ với độ trung thực rất cao.
+    \item \textbf{Tinh gọn và chuyên môn hóa bộ phân biệt miền phổ:} SoundStream kết hợp cả bộ phân biệt dạng sóng và STFT; EnCodec chứng minh một bộ phân biệt MS-STFT duy nhất trên phổ phức kết hợp bộ cân bằng gradient đã đủ vượt trội về tốc độ lẫn chất lượng; còn DAC kết hợp MPD (bắt cấu trúc tuần hoàn cao độ) với MRD (bắt cấu trúc phổ đa độ phân giải) cùng hàm kích hoạt tuần hoàn Snake để xử lý hiệu quả cả tiếng nói lẫn âm nhạc phức tạp.
+    \item \textbf{Tối ưu cho mô hình ngôn ngữ âm thanh thế hệ mới:} Các công trình gần đây tiếp tục giảm tốc độ khung tiềm ẩn và tích hợp thông tin ngữ nghĩa ngay vào tầng RVQ đầu tiên -- tiêu biểu như \textbf{SpeechTokenizer}~\cite{zhang2024speechtokenizer} chưng cất đặc trưng HuBERT vào tầng $m=1$, và codec streaming \textbf{Mimi} trong hệ thống \textbf{Moshi}~\cite{defossez2024moshi} đẩy tốc độ khung xuống chỉ còn $12{,}5\text{ Hz}$ ở $24\text{ kHz}$ (8 tầng RVQ, $K = 2048$, bitrate $1{,}1\text{ kbps}$) để phục vụ trực tiếp đối thoại thời gian thực bằng LLM.
+\end{enumerate}
+
+

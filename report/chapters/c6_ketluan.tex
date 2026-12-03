@@ -1,5 +1,6 @@
-\chapter{Kết luận}\label{ch:ketluan}
+\chapter{Đóng góp và kết luận}\label{ch:ketluan}
 
+\input{chapters/c6_contrib}
 \section{Kết quả đạt được}
 
 Đề tài đã xây dựng codec âm thanh dùng lượng tử hóa vector dư theo từng lớp, từ lý thuyết tới thực nghiệm trên MATLAB:
@@ -8,12 +9,13 @@
   \item \textbf{RVQ cổ điển} trên dạng sóng giọng nói tuân theo lý thuyết: SNR tăng từ 13,4 lên 34,8\,dB khi tăng từ 1 lên 8 tầng, nhưng độ lợi mỗi tầng giảm từ 5,8\,dB xuống 1,2\,dB. Cùng 1 bit/mẫu, VQ $D=8$ hơn PCM khoảng 27\,dB, nên lượng tử hóa vector có lợi nhất ở bitrate thấp.
   \item \textbf{Sai số RVQ lan qua decoder} được mô hình hóa và đo trên codec thu nhỏ: 7/8 dự đoán lý thuyết khớp định lượng, trong đó decoder khuếch đại năng lượng sai số khoảng 6,1\,dB theo đúng công thức vết của ma trận độ nhạy.
   \item \textbf{Huấn luyện đầu--cuối} codec thu nhỏ chạy ổn định: SNR tập kiểm thử ở 8 tầng (16\,kbps) đạt 12,2\,dB, kém trần không lượng tử 3,5\,dB; một mô hình phục vụ mọi số tầng nhờ quantizer dropout. Đẳng thức STE được kiểm tra bằng số (lệch $1{,}7\times10^{-7}$), và hiện tượng sụp đổ rồi hồi sinh sổ mã được quan sát trực tiếp.
-  % TODO(A): thêm kết quả codec tích chập (Ch. 4) và so sánh (Ch. 5) khi có số liệu từ máy chủ
+  \item \textbf{Codec tích chập kiểu EnCodec} (3,9--57,5 triệu tham số, 0,5--8\,kbps) được cài đặt bằng PyTorch và huấn luyện trên GPU. Phần RVQ hoạt động đúng lý thuyết: SQNR trong không gian ẩn tăng từ 34,7 lên 42,5\,dB (C16) và từ 39,1 lên 53,1\,dB (C32) khi đi từ 1 lên 16 tầng, sổ mã dùng 3--8 bit trên 10 bit mỗi tầng. Phần encoder--decoder chưa hội tụ: với hàm mất mát mel không có huấn luyện đối kháng, mô hình học được đường bao phổ nhưng không học được dạng sóng (ViSQOL 1,2--1,8 kể cả khi không lượng tử). Kết quả âm này chỉ ra trực tiếp vai trò của số hạng miền thời gian và của GAN trong các codec đã công bố.
 \end{enumerate}
 
 \section{Hạn chế}
 
 \begin{itemize}
+  \item Codec tích chập chưa đạt chất lượng nghe được: $\mathcal{L}_{\mathrm{time}}$ không giảm trong suốt huấn luyện, và mô hình chỉ được huấn luyện 10\,000--20\,000 bước trên khoảng 4\,500 câu.
   \item Các kiểm chứng định lượng chi tiết (\cref{sec:exp-decoder,sec:exp-train}) thực hiện trên codec MLP xử lý từng khung độc lập, không có ngữ cảnh thời gian; SNR tuyệt đối vì thế thấp hơn codec thật.
   \item Sổ mã của codec thu nhỏ chỉ dùng khoảng 50/256 từ mã mỗi tầng ở cuối huấn luyện, tức còn lãng phí dung lượng biểu diễn.
   \item Huấn luyện đối kháng (GAN) mới dừng ở mức lý thuyết, nên chất lượng cảm nhận ở bitrate thấp nhất còn bị chặn bởi hiện tượng làm mượt của decoder MMSE.
