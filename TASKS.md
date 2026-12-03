@@ -8,7 +8,7 @@ Hạn nộp: **09/12/2026**. Điều phối và tích hợp: **Thành viên A** 
 | | Họ tên | GitHub | Phần việc |
 |---|---|---|---|
 | A | | ChenChuyn | Khung báo cáo/slide, Ch. 1–4, tích hợp, review |
-| B | | | **Sửa huấn luyện + train lại codec tích chập trên máy chủ GPU** (Ch. 5, mục codec tích chập) |
+| B | | | **Sửa huấn luyện codec tích chập, viết script để A chạy trên máy chủ GPU** (Ch. 5, mục codec tích chập) |
 | C | | | **Đánh giá, baseline, ablation** (Ch. 5, các mục `TODO(C)`) |
 
 ## Trạng thái hiện tại (03/12)
@@ -39,19 +39,19 @@ Codec tích chập (PyTorch, `src/codec/`) đã train trên máy chủ: C16 / C3
 
 | Việc | Hạn | Xong khi |
 |---|---|---|
-| B1. Đọc `src/codec/README.md`, `train.py`, `model.py`, mục `sec:codec-discussion` trong `c5_thucnghiem.tex` và kết quả E1/E2 ở trên. Tìm vì sao autoencoder (không RVQ) không học: chạy `--no_rvq` (a) `--lf 0 --lt 1` chỉ L1, (b) như (a) nhưng `--lr` nhỏ hơn, (c) đo độ trễ đầu ra–đầu vào bằng tương quan chéo (lệch pha/độ trễ làm SNR âm dù mel đúng). Mỗi lần 3k bước C16 | 05/12 | Tìm được cấu hình mà SNR test ở n_q = 0 > 5 dB sau 3k bước |
-| B2. Khi B1 xong, bật lại RVQ với cấu hình đó; đồng thời sửa `model.py`/`train.py`: commitment lấy trung bình theo tầng (mặc định), ngưỡng mã chết tỉ lệ theo batch (ví dụ `N_k < 0,01·B·T/K` hoặc bỏ thay mã trong 1k bước đầu), thêm ghi **perplexity từng tầng** vào log. Chạy thử 1k bước C16 trên máy chủ | 05/12 | Log 1k bước: mel giảm, L1 giảm, perplexity tầng 1 > 100 |
-| B3. Tải đủ `train-clean-100` vào `D:\RVQ\data`, chạy lại `prep.py` | 05/12 | `bad.txt` + số file train ghi trong PR |
-| B4. Train lại **C16 rồi C32**, ≥ 20k bước mỗi cỡ, thư mục mới `runs/C16_v2`, `runs/C32_v2` (không ghi đè run cũ, Ch. 5 vẫn dùng làm “trước khi sửa”). C64 chỉ làm nếu còn thời gian | 07/12 | Checkpoint + log trên máy chủ |
-| B5. Đánh giá: `eval_snqr.py` (→ `results/snqr_v2.csv`) và `src/codec/visqol_codec.m` (→ `results/codec_visqol_v2.csv`); `log_to_csv.py` → `results/codec_log_v2.csv`. Chép CSV về repo | 07/12 | CSV trong `results/` |
-| B6. Viết vào `c5_thucnghiem.tex`: mục mới **“Sau khi sửa cấu hình huấn luyện”** ngay sau `sec:codec-discussion` (bảng trước/sau, hình loss + ViSQOL theo n_q bằng PGFPlots đọc CSV trong `report/data/`); điền `sec:codec-lt10` (số ở `results_lt10/snqr.csv` trên máy chủ). Slide trong `slides/parts/b_codec.py` | 08/12 | `build.ps1` và `build_slides.py` chạy không lỗi |
+| B1. Đọc `src/codec/README.md`, `train.py`, `model.py`, mục `sec:codec-discussion` trong `c5_thucnghiem.tex` và kết quả E1/E2 ở trên. Tìm vì sao autoencoder (không RVQ) không học: chạy `--no_rvq` (a) `--lf 0 --lt 1` chỉ L1, (b) như (a) nhưng `--lr` nhỏ hơn, (c) đo độ trễ đầu ra–đầu vào bằng tương quan chéo (lệch pha/độ trễ làm SNR âm dù mel đúng). Thử trước trên máy mình (CPU/GPU nhỏ, `dev-clean`, vài trăm bước); gửi A một `.bat` chạy cả ba, mỗi cái 3k bước C16 | 05/12 | A chạy xong, có cấu hình mà SNR test ở n_q = 0 > 5 dB sau 3k bước |
+| B2. Khi B1 xong, bật lại RVQ với cấu hình đó; đồng thời sửa `model.py`/`train.py`: commitment lấy trung bình theo tầng (mặc định), ngưỡng mã chết tỉ lệ theo batch (ví dụ `N_k < 0,01·B·T/K` hoặc bỏ thay mã trong 1k bước đầu), thêm ghi **perplexity từng tầng** vào log. Thử trên máy mình vài trăm bước, rồi gửi A `.bat` chạy 1k bước C16 | 05/12 | Log 1k bước: mel giảm, L1 giảm, perplexity tầng 1 > 100 |
+| B3. *(A làm)* Tải đủ `train-clean-100` vào máy chủ, chạy lại `prep.py` | 05/12 | A báo số file train |
+| B4. Viết `.bat` train lại **C16 rồi C32**, ≥ 20k bước mỗi cỡ, thư mục mới `runs/C16_v2`, `runs/C32_v2` (không ghi đè run cũ, Ch. 5 vẫn dùng làm “trước khi sửa”). C64 chỉ làm nếu còn thời gian. A chạy | 07/12 | A chép log về repo |
+| B5. Đánh giá (A chạy trên máy chủ, B chạy `visqol_codec.m` trên máy mình với wav A gửi): `eval_snqr.py` (→ `results/snqr_v2.csv`) và `src/codec/visqol_codec.m` (→ `results/codec_visqol_v2.csv`); `log_to_csv.py` → `results/codec_log_v2.csv`. Chép CSV về repo | 07/12 | CSV trong `results/` |
+| B6. Viết vào `c5_thucnghiem.tex`: mục mới **“Sau khi sửa cấu hình huấn luyện”** ngay sau `sec:codec-discussion` (bảng trước/sau, hình loss + ViSQOL theo n_q bằng PGFPlots đọc CSV trong `report/data/`); điền `sec:codec-lt10` (A gửi `results_lt10/snqr.csv`). Slide trong `slides/parts/b_codec.py` | 08/12 | `build.ps1` và `build_slides.py` chạy không lỗi |
 
-Cách chạy trên máy chủ (xin A quyền SSH; **không** ghi địa chỉ máy chủ vào repo/chat):
+**Chỉ A làm việc với máy chủ GPU.** B không cần quyền SSH; quy trình:
 
-- Mọi thứ ở `D:\RVQ`, chạy bằng file `.bat` (xem `run_task.bat`, `src/codec/run_diag.bat` làm mẫu), log ra file, không giữ phiên SSH mở.
-- **Ít kết nối SSH:** sshd của máy chủ chặn tạm ~10 phút nếu mở quá nhiều kết nối liên tiếp. Gom lệnh vào một `.bat`, xem log bằng một lệnh `type`.
-- Trước khi train, kiểm tra không ai đang dùng GPU: `nvidia-smi`. Chỉ một job train một lúc (8 GB VRAM).
-- Mọi script sửa trên máy chủ phải chép lại về `src/codec/` trong PR.
+1. B sửa code trong `src/codec/`, chạy thử vài trăm bước trên máy mình (`dev-clean`) để chắc không lỗi.
+2. B viết một file `src/codec/run_*.bat` (xem `run_diag.bat` làm mẫu): train → eval → in log, mỗi thí nghiệm một thư mục `runs/<tên>` mới. Mở PR (hoặc nhắn A tên nhánh).
+3. A kéo code lên máy chủ, chạy `.bat`, chép log và CSV về `results/` rồi push lên nhánh của B.
+4. B đọc kết quả, quyết định bước tiếp. Mỗi vòng mất vài giờ train, nên gom nhiều thí nghiệm vào một `.bat`.
 
 ## Thành viên C – Đánh giá, baseline, ablation
 
@@ -61,7 +61,7 @@ Cách chạy trên máy chủ (xin A quyền SSH; **không** ghi địa chỉ m�
 |---|---|---|
 | C1. `src/eval/evaluate_codec.m`: nhận tín hiệu gốc + tái tạo, trả SNR, segSNR, ViSQOL (`visqol`, chế độ speech, như `src/codec/visqol_codec.m`) | 04/12 | `src/eval/test_evaluate.m` pass (giống hệt ⇒ SNR = Inf; nhiễu biết trước ⇒ SNR đúng ±0,1 dB) |
 | C2. Baseline PCM (giảm bit), μ-law G.711, ADPCM, RVQ cổ điển (`src/baseline/rvq_*.m`) trên **cùng các câu `test-clean`** mà `eval_snqr.py` dùng (A gửi danh sách hoặc lấy từ `results/codec_wav/`), cùng hàm đo C1 | 05/12 | `results/eval_baselines.csv` (method, kbps, snr, segsnr, visqol) |
-| C3. ViSQOL cho codec trên **≥ 20 câu** thay vì 3 (hiện `eval_snqr.py` chỉ ghi wav cho 3 câu đầu): nhờ B chạy với cờ ghi thêm wav, hoặc tự chạy `demo_codec.py` trên máy chủ | 07/12 | `results/codec_visqol_v2.csv` đủ 20 câu, có độ lệch chuẩn |
+| C3. ViSQOL cho codec trên **≥ 20 câu** thay vì 3 (hiện `eval_snqr.py` chỉ ghi wav cho 3 câu đầu): thêm cờ ghi wav cho n câu vào `eval_snqr.py`, A chạy trên máy chủ và gửi wav; ViSQOL chạy trên máy mình | 07/12 | `results/codec_visqol_v2.csv` đủ 20 câu, có độ lệch chuẩn |
 | C4. Ablation trên `src/baseline/exp_train_steps.m` theo Bảng thiết kế ablation: D ∈ {8,16,32}, β ∈ {0,1; 0,25; 1}, p_dropout ∈ {0; 0,5; 1}, ngưỡng mã chết ∈ {0; 0,05; 0,5}, mỗi lần đổi một tham số. Chạy được trên máy cá nhân | 06/12 | `results/ablation.csv` (tham số, giá trị, n_q, snr, perplexity) |
 | C5. Viết `sec:eval-results` (hình ViSQOL và SNR theo kbps, thang log, gồm cả điểm codec tích chập của B), `sec:eval-ablation-results`, phần thảo luận. Slide trong `slides/parts/c_eval.py` | 08/12 | `build.ps1` và `build_slides.py` chạy không lỗi |
 
