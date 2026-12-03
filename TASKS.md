@@ -1,64 +1,87 @@
 # Phân công công việc – Codec âm thanh neural dùng RVQ
 
-Hạn nộp: **09/12/2026**. Nhóm 3 người. Điều phối và tích hợp: **Thành viên A** (chủ repo), làm việc cùng Claude Code. Mọi thay đổi vào `main` đều qua Pull Request và được A review trước khi merge.
+Bài tập lớn học phần **Hệ thống viễn thông**. GVHD: PGS. TS. Phạm Thành Chuyên.
+Hạn nộp: **09/12/2026**. Điều phối và tích hợp: **Thành viên A** (chủ repo), làm việc cùng Claude Code. Mọi thay đổi vào `main` đều qua Pull Request và được A review trước khi merge.
 
-> Thành viên B và C: điền tên + GitHub username vào bảng dưới trong PR đầu tiên.
+> Thành viên B và C: điền GitHub username vào bảng dưới trong PR đầu tiên.
 
 | | Họ tên | GitHub | Phần việc |
 |---|---|---|---|
-| A | (chủ repo) | ChenChuyn | Lý thuyết (Ch. 1–2), RVQ cổ điển và thí nghiệm codec thu nhỏ (Ch. 3), tích hợp báo cáo/slide, review |
-| B | | | **Codec neural tích chập đầy đủ + huấn luyện GPU** (Ch. 4) |
-| C | | | **Đánh giá, baseline, ablation** (Ch. 5) |
+| A | | ChenChuyn | Khung báo cáo/slide, Ch. 1–4, tích hợp, review |
+| B | | | **Sửa huấn luyện + train lại codec tích chập trên máy chủ GPU** (Ch. 5, mục codec tích chập) |
+| C | | | **Đánh giá, baseline, ablation** (Ch. 5, các mục `TODO(C)`) |
 
-## Trạng thái hiện tại (02/12)
+## Trạng thái hiện tại (03/12)
 
-Đã xong, đọc trước khi bắt đầu:
+Báo cáo đã sắp lại **tuyến tính** (đọc `report/main.pdf` trước khi bắt đầu):
 
-- Báo cáo `report/main.pdf`: Ch. 2 (lý thuyết VQ/RVQ, kiến trúc codec, **quy trình huấn luyện 8 bước** ở Mục 2.x "Quy trình huấn luyện đầu–cuối từng bước"), Ch. 3 (kết quả RVQ cổ điển, sai số RVQ qua decoder, **thí nghiệm huấn luyện đầu–cuối**).
-- Code mẫu huấn luyện đầu–cuối: `src/baseline/exp_train_steps.m` (MLP + RVQ 8×256, STE, commitment, EMA, dropout, Adam, log từng bước). **Phần của B và C dựng tiếp trên file này, không viết lại từ đầu.**
-- Slide: `slides/RVQ_bao_cao_tien_do_v3.pptx` (sinh bởi `slides/build_slides.py`).
+| Chương | File | Nội dung |
+|---|---|---|
+| 1 | `c1_gioithieu.tex` | Bài toán, mục tiêu 0,5–8 kbps |
+| 2 | `c2_kientruc.tex` | Kiến trúc encoder → RVQ → decoder, codec tích chập của nhóm (Bảng số tham số sinh từ `src/codec/arch_numbers.py`) |
+| 3 | `c3_huanluyen.tex` | Encoder/decoder học thế nào: loss, lan truyền ngược, Adam, 8 bước |
+| 4 | `c4_rvq.tex` | RVQ: nguyên lý, xây dựng sổ mã, căn cứ chọn K, D, n_q |
+| 5 | `c5_thucnghiem.tex` | Thực nghiệm. **B và C làm việc ở chương này** |
+| 6 | `c6_ketluan.tex` | Đóng góp, kết luận |
+
+Codec tích chập (PyTorch, `src/codec/`) đã train trên máy chủ: C16 / C32 / C64 (3,9 / 14,9 / 57,5 M tham số), mỗi cỡ 10k bước. Kết quả trong `results/snqr.csv`, `results/codec_visqol*.csv`:
+
+- **RVQ hoạt động tốt:** SQNR latent 35–53 dB.
+- **Encoder–decoder chưa học được:** ViSQOL chỉ 1,2–1,8, kém cả mốc nhiễu trắng 10 dB (2,38). Thử λ_t = 10 thì mô hình sụp về im lặng.
+- Thí nghiệm học thuộc một đoạn (`overfit_check.py`) đạt 37 dB ⇒ kiến trúc đúng, **lỗi ở cấu hình huấn luyện**. Nghi vấn: (1) commitment loss cộng dồn qua tới 16 tầng (EnCodec lấy trung bình); (2) ngưỡng thay từ mã chết = 2 trong khi mỗi batch trung bình chỉ ~1,6 lần chọn/từ mã ⇒ sổ mã bị reset liên tục; (3) tập train trên máy chủ mới có 4 483 / ~28 500 file của `train-clean-100`.
+- Đang chạy chẩn đoán E1 (`--no_rvq`) và E2 (`--cmt_mean`) bằng `src/codec/run_diag.bat`. A sẽ ghi kết quả vào mục "Chẩn đoán" của Ch. 5 khi có.
 
 ---
 
-## Thành viên B – Codec neural tích chập đầy đủ (Ch. 4)
+## Thành viên B – Sửa huấn luyện và train lại codec tích chập
 
-**Mục tiêu:** thay MLP trong `exp_train_steps.m` bằng encoder/decoder tích chập 1D kiểu SoundStream thu gọn, huấn luyện trên máy chủ GPU, ra đường cong SNR theo bitrate.
-
-| Việc | Hạn | Xong khi |
-|---|---|---|
-| B1. Script `src/codec/train_codec.m`: cài **đúng kiến trúc Bảng 4.1 của báo cáo** (kênh 32→64→128→256→512, stride 2-4-5-8 ⇒ 320 mẫu/vector, latent D = 64, khối dư dilation 1,3,9, ELU), decoder đối xứng dùng `transposedConv1dLayer`. Đổi kiến trúc thì sửa `src/codec/arch_numbers.py` và Bảng 4.1 cho khớp. Giữ nguyên phần RVQ/STE/EMA/dropout/Adam của `exp_train_steps.m` | 04/12 | Chạy 50 iteration trên CPU với dữ liệu nhỏ không lỗi; số tham số in ra khớp `arch_numbers.py` (9 510 977) |
-| B2. Loss: L1 miền thời gian + mel đa thang (dùng `melSpectrogram`, Audio Toolbox) + β·commitment, theo Mục 2 "Hàm mất mát" | 04/12 | Mỗi thành phần loss được ghi riêng vào log |
-| B3. Huấn luyện trên máy chủ GPU (RTX 4060, xin A quyền truy cập), LibriSpeech `train-clean-100` hoặc `dev-clean`, lưu checkpoint | 06/12 | `results/codec_log.csv`, `results/codec_snr_nq.csv` (SNR test theo n_q = 1..8), checkpoint để C đánh giá |
-| B4. Mục 4.1–4.2 (kiến trúc, cấu hình) đã viết sẵn. B điền Mục 4.3–4.5 (các `TODO(B)`) trong `ch4_codec_day_du.tex` + slide trong `slides/parts/b_codec.py` | 07/12 | `build.ps1` và `build_slides.py` chạy không lỗi |
-
-Lưu ý: bitrate = (16000/320) · n_q · log2(K). Với K = 1024 mỗi tầng là 0,5 kbps.
-
-## Thành viên C – Đánh giá, baseline, ablation (Ch. 5)
-
-**Mục tiêu:** một bộ đo thống nhất cho mọi codec của nhóm, so với codec kinh điển cùng bitrate, và chọn thông số bằng ablation.
+**Mục tiêu:** codec C16/C32 có ViSQOL vượt mốc nhiễu 10 dB ở 8 kbps và tăng đơn điệu theo n_q; thay toàn bộ số liệu codec tích chập trong Ch. 5 và slide.
 
 | Việc | Hạn | Xong khi |
 |---|---|---|
-| C1. `src/eval/evaluate_codec.m`: nhận tín hiệu gốc + tái tạo, trả SNR, segSNR, ViSQOL (`visqol`, Audio Toolbox, chế độ speech), entropy chỉ số và perplexity | 04/12 | Unit test `src/eval/test_evaluate.m` chạy pass (tín hiệu giống hệt ⇒ SNR = Inf, thêm nhiễu biết trước ⇒ SNR đúng ±0,1 dB) |
-| C2. Baseline theo **giao thức Mục 5.1–5.2** (Bảng 5.1): PCM, μ-law G.711, ADPCM, RVQ cổ điển (`src/baseline/rvq_*.m`), cùng tập test, cùng hàm đo C1 | 05/12 | `results/eval_baselines.csv` |
-| C3. Ablation trên `exp_train_steps.m` (đổi tham số qua `cfg`): đúng Bảng 5.2: D ∈ {8,16,32}, β ∈ {0,1; 0,25; 1}, p_dropout ∈ {0; 0,5; 1}, ngưỡng mã chết ∈ {0; 0,05; 0,5}; mỗi lần chỉ đổi một tham số | 06/12 | `results/ablation.csv` + hình |
-| C4. Đánh giá checkpoint của B bằng C1. Mục 5.1–5.3 (giao thức, phương pháp so sánh, thiết kế ablation) đã viết sẵn; C điền Mục 5.4–5.6 (các `TODO(C)`) + `slides/parts/c_eval.py` | 07/12 | Bảng tổng hợp mọi phương pháp theo bitrate |
+| B1. Đọc `src/codec/README.md`, `train.py`, `model.py`, mục `sec:codec-discussion` trong `c5_thucnghiem.tex`. Xem kết quả E1/E2 (A gửi) | 04/12 | Hiểu vì sao mô hình hiện tại hỏng |
+| B2. Sửa `model.py`/`train.py`: commitment lấy trung bình theo tầng (mặc định), ngưỡng mã chết tỉ lệ theo batch (ví dụ `N_k < 0,01·B·T/K` hoặc bỏ thay mã trong 1k bước đầu), thêm ghi **perplexity từng tầng** vào log. Chạy thử 1k bước C16 trên máy chủ | 05/12 | Log 1k bước: mel giảm, L1 giảm, perplexity tầng 1 > 100 |
+| B3. Tải đủ `train-clean-100` vào `D:\RVQ\data`, chạy lại `prep.py` | 05/12 | `bad.txt` + số file train ghi trong PR |
+| B4. Train lại **C16 rồi C32**, ≥ 20k bước mỗi cỡ, thư mục mới `runs/C16_v2`, `runs/C32_v2` (không ghi đè run cũ, Ch. 5 vẫn dùng làm “trước khi sửa”). C64 chỉ làm nếu còn thời gian | 07/12 | Checkpoint + log trên máy chủ |
+| B5. Đánh giá: `eval_snqr.py` (→ `results/snqr_v2.csv`) và `src/codec/visqol_codec.m` (→ `results/codec_visqol_v2.csv`); `log_to_csv.py` → `results/codec_log_v2.csv`. Chép CSV về repo | 07/12 | CSV trong `results/` |
+| B6. Viết vào `c5_thucnghiem.tex`: mục mới **“Sau khi sửa cấu hình huấn luyện”** ngay sau `sec:codec-discussion` (bảng trước/sau, hình loss + ViSQOL theo n_q bằng PGFPlots đọc CSV trong `report/data/`); điền `sec:codec-lt10` (số ở `results_lt10/snqr.csv` trên máy chủ). Slide trong `slides/parts/b_codec.py` | 08/12 | `build.ps1` và `build_slides.py` chạy không lỗi |
+
+Cách chạy trên máy chủ (xin A quyền SSH; **không** ghi địa chỉ máy chủ vào repo/chat):
+
+- Mọi thứ ở `D:\RVQ`, chạy bằng file `.bat` (xem `run_task.bat`, `src/codec/run_diag.bat` làm mẫu), log ra file, không giữ phiên SSH mở.
+- **Ít kết nối SSH:** sshd của máy chủ chặn tạm ~10 phút nếu mở quá nhiều kết nối liên tiếp. Gom lệnh vào một `.bat`, xem log bằng một lệnh `type`.
+- Trước khi train, kiểm tra không ai đang dùng GPU: `nvidia-smi`. Chỉ một job train một lúc (8 GB VRAM).
+- Mọi script sửa trên máy chủ phải chép lại về `src/codec/` trong PR.
+
+## Thành viên C – Đánh giá, baseline, ablation
+
+**Mục tiêu:** điền ba mục `TODO(C)` cuối Ch. 5: so sánh với codec kinh điển, kết quả ablation, thảo luận. Giao thức đánh giá (`sec:eval-protocol`), phương pháp so sánh (`sec:eval-baselines`) và thiết kế ablation (`sec:eval-ablation`) đã viết sẵn, **làm đúng theo đó**.
+
+| Việc | Hạn | Xong khi |
+|---|---|---|
+| C1. `src/eval/evaluate_codec.m`: nhận tín hiệu gốc + tái tạo, trả SNR, segSNR, ViSQOL (`visqol`, chế độ speech, như `src/codec/visqol_codec.m`) | 04/12 | `src/eval/test_evaluate.m` pass (giống hệt ⇒ SNR = Inf; nhiễu biết trước ⇒ SNR đúng ±0,1 dB) |
+| C2. Baseline PCM (giảm bit), μ-law G.711, ADPCM, RVQ cổ điển (`src/baseline/rvq_*.m`) trên **cùng các câu `test-clean`** mà `eval_snqr.py` dùng (A gửi danh sách hoặc lấy từ `results/codec_wav/`), cùng hàm đo C1 | 05/12 | `results/eval_baselines.csv` (method, kbps, snr, segsnr, visqol) |
+| C3. ViSQOL cho codec trên **≥ 20 câu** thay vì 3 (hiện `eval_snqr.py` chỉ ghi wav cho 3 câu đầu): nhờ B chạy với cờ ghi thêm wav, hoặc tự chạy `demo_codec.py` trên máy chủ | 07/12 | `results/codec_visqol_v2.csv` đủ 20 câu, có độ lệch chuẩn |
+| C4. Ablation trên `src/baseline/exp_train_steps.m` theo Bảng thiết kế ablation: D ∈ {8,16,32}, β ∈ {0,1; 0,25; 1}, p_dropout ∈ {0; 0,5; 1}, ngưỡng mã chết ∈ {0; 0,05; 0,5}, mỗi lần đổi một tham số. Chạy được trên máy cá nhân | 06/12 | `results/ablation.csv` (tham số, giá trị, n_q, snr, perplexity) |
+| C5. Viết `sec:eval-results` (hình ViSQOL và SNR theo kbps, thang log, gồm cả điểm codec tích chập của B), `sec:eval-ablation-results`, phần thảo luận. Slide trong `slides/parts/c_eval.py` | 08/12 | `build.ps1` và `build_slides.py` chạy không lỗi |
+
+Ghi chú: ngưỡng mã chết trong ablation (C4) là câu hỏi B đang gặp ở codec tích chập, nên gửi B kết quả C4 sớm.
 
 ---
 
 ## Cách làm việc (bắt buộc)
 
 1. **Lấy repo:** `git clone https://github.com/ChenChuyn/rvq-neural-audio-codec.git`. A sẽ mời bạn làm collaborator; chấp nhận lời mời qua email GitHub.
-2. **Mỗi người một nhánh:** `git switch -c b/codec` (B) hoặc `git switch -c c/eval` (C). Không commit thẳng vào `main`.
-3. **Chỉ sửa file của mình:** B: `src/codec/`, `ch4_*.tex`, `slides/parts/b_codec.py`. C: `src/eval/`, `ch5_*.tex`, `slides/parts/c_eval.py`. Cần sửa file chung (`main.tex`, `refs*.bib`, `build_slides.py`, `src/baseline/`) thì ghi rõ lý do trong PR.
-4. **Số liệu có nguồn:** mọi con số trong báo cáo phải do một script trong repo sinh ra, ghi vào `results/*.csv`. Không chép số từ bài báo vào bảng kết quả của nhóm.
-5. **Hình:** tự vẽ (TikZ/PGFPlots) hoặc sinh từ kết quả tự chạy. Hình kiến trúc lấy từ bài báo chỉ khi ghi nguồn ngay dưới hình ("Nguồn: [ref], Hình x").
+2. **Mỗi người một nhánh:** `git switch -c b/train-fix` (B) hoặc `git switch -c c/eval` (C). Không commit thẳng vào `main`.
+3. **Chỉ sửa file của mình:** B: `src/codec/`, `slides/parts/b_codec.py`, các mục codec tích chập trong `c5_thucnghiem.tex`. C: `src/eval/`, `slides/parts/c_eval.py`, các mục `TODO(C)` trong `c5_thucnghiem.tex`. Hai người cùng sửa `c5_thucnghiem.tex` nhưng ở mục khác nhau; pull `main` trước khi mở PR. Cần sửa file chung (`main.tex`, `refs*.bib`, `build_slides.py`, `build.ps1`, `figs_all.tex`, `src/baseline/`) thì ghi rõ lý do trong PR.
+4. **Số liệu có nguồn:** mọi con số trong báo cáo phải do một script trong repo sinh ra, ghi vào `results/*.csv`. Không chép số từ bài báo vào bảng kết quả của nhóm. Hình PGFPlots đọc CSV chép sang `report/data/`.
+5. **Hình:** tự vẽ (TikZ/PGFPlots) hoặc sinh từ kết quả tự chạy. Hình kiến trúc lấy từ bài báo chỉ khi ghi nguồn ngay dưới hình ("Nguồn: [ref], Hình x"). Thêm hình TikZ mới phải thêm tên vào cả `report/figures/src/figs_all.tex` và danh sách `names` trong `report/build.ps1`, đúng thứ tự.
 6. **Pull Request:** mở PR vào `main`, mô tả: đã làm gì, chạy lệnh gì để kiểm tra, kết quả chính (vài con số). A review và merge.
-7. **Dữ liệu không đưa lên git:** LibriSpeech tải từ <https://www.openslr.org/12> (`dev-clean.tar.gz`), giải nén vào `data/librispeech/`.
+7. **Dữ liệu không đưa lên git:** LibriSpeech tải từ <https://www.openslr.org/12>. Máy cá nhân: `dev-clean` vào `data/librispeech/`. Máy chủ: `test-clean` + `train-clean-100` ở `D:\RVQ\data`. Checkpoint `.pt` không đưa lên git.
 
 ## Dùng AI (Claude Pro / ChatGPT Plus)
 
 - **Claude Code** (có trong Claude Pro): mở thư mục repo, Claude tự đọc `CLAUDE.md`. Câu mở đầu gợi ý:
-  > Đọc CLAUDE.md và TASKS.md. Tôi là thành viên B, làm việc B1. Đọc src/baseline/exp_train_steps.m trước, giữ nguyên phần RVQ/STE/EMA, chỉ thay encoder/decoder.
-- **Codex** (có trong ChatGPT Plus): mở repo, Codex tự đọc `AGENTS.md` (trỏ về cùng hướng dẫn). Câu mở đầu tương tự, thay "thành viên B" bằng phần của bạn.
+  > Đọc CLAUDE.md, TASKS.md và src/codec/README.md. Tôi là thành viên B, làm việc B2. Đọc mục "Codec tích chập: chẩn đoán" trong report/chapters/c5_thucnghiem.tex trước.
+- **Codex** (có trong ChatGPT Plus): mở repo, Codex tự đọc `AGENTS.md` (trỏ về cùng hướng dẫn). Câu mở đầu tương tự, thay phần việc của bạn.
 - AI viết code thì bạn vẫn phải **chạy và hiểu** kết quả; ghi trong PR những gì AI đã làm. Không dán khóa API, mật khẩu, địa chỉ máy chủ vào chat hay vào repo.

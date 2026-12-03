@@ -31,9 +31,24 @@ Dữ liệu: LibriSpeech `dev-clean` giải nén vào `data/librispeech/LibriSpe
 - `exp_rvq_error_decoder.m`: codec MLP thu nhỏ (khung 64 mẫu, latent 16, RVQ 8×256), học autoencoder trước rồi RVQ; đo sai số RVQ lan qua decoder.
 - `exp_train_steps.m`: cùng codec nhưng học **đầu-cuối** (STE, commitment loss, EMA codebook, quantizer dropout, Adam) và ghi log từng bước để minh họa quá trình huấn luyện.
 - Luồng số liệu sang báo cáo: script ghi `results/*.csv` → chép sang `report/data/` → PGFPlots đọc CSV. Hình PNG của MATLAB được chép sang `report/figures/{dec,viz,train}/`.
-- `report/`: `main.tex` + `tomtat.tex`, `viettat.tex`, `chapters/ch{1..6}_*.tex`. Ch4/Ch5: phần thiết kế/giao thức do A viết, phần kết quả (`TODO(B)`, `TODO(C)`) do thành viên B/C điền. Mục "Quy trình huấn luyện từng bước" ở `ch2_train_steps.tex`. Số tham số và bitrate của codec tích chập (Bảng 4.1–4.2) sinh từ `src/codec/arch_numbers.py`. Hình TikZ nguồn ở `report/figures/src/`, gom trong `figs_all.tex`; `build.ps1` tách từng trang theo danh sách `names` — **thêm hình mới phải thêm tên vào cả `figs_all.tex` và danh sách trong `build.ps1` đúng thứ tự**. Tài liệu tham khảo: `refs.bib`, `refs_extra.bib`.
-- `slides/build_slides.py`: dựng toàn bộ deck từ đầu bằng code (layout 13 = slide tiêu đề, 4 = nội dung), mỗi slide có ghi chú thuyết trình qua `notes()`. Sửa slide bằng cách sửa script, không sửa tay file .pptx. Slide của thành viên B/C nằm ở `slides/parts/*.py`, được `exec()` trước slide "Đóng góp" và dùng chung các hàm của script.
+- `report/`: `main.tex` + `tomtat.tex`, `viettat.tex`, `chapters/c{1..6}_*.tex`, đi tuyến tính: c1 giới thiệu → c2 kiến trúc hệ thống → c3 encoder/decoder học thế nào (sai số, cập nhật; nhúng `ch2_train_steps.tex`) → c4 RVQ: nguyên lý, xây dựng, chọn K/D/n_q (nhúng `c4_choose_params.tex`) → c5 thực nghiệm (nhúng `ch3_exp_train.tex`; còn `TODO(C)` phần so sánh/ablation) → c6 đóng góp + kết luận (nhúng `c6_contrib.tex`). Giữ thứ tự này khi thêm nội dung. Số tham số codec tích chập (Bảng 2.x) sinh từ `src/codec/arch_numbers.py`. Hình TikZ nguồn ở `report/figures/src/`, gom trong `figs_all.tex`; `build.ps1` tách từng trang theo danh sách `names` — **thêm hình mới phải thêm tên vào cả `figs_all.tex` và danh sách trong `build.ps1` đúng thứ tự**. Tài liệu tham khảo: `refs.bib`, `refs_extra.bib`.
+- `slides/build_slides.py`: dựng toàn bộ deck từ đầu bằng code (layout 13 = slide tiêu đề, 4 = nội dung), mỗi slide có ghi chú thuyết trình qua `notes()`. Sửa slide bằng cách sửa script, không sửa tay file .pptx. Deck đi cùng mạch với báo cáo (6 phần, cùng thứ tự chương). Công thức của codec tích chập: `slides/eqs/eq_codec.tex` → `eqc*.png`. Slide bổ sung của thành viên B/C nằm ở `slides/parts/*.py`, được `exec()` cuối phần 5 (trước "Đóng góp") và dùng chung các hàm của script. Nếu PowerPoint đang mở file .pptx thì lưu sẽ lỗi `PermissionError`.
 - `sources/`: tóm tắt tài liệu (`sources.md`, `lit_decoder_error.md`) và prompt đã giao cho agent khác.
+
+## Máy chủ GPU (pipeline PyTorch, chưa có trong git)
+
+Máy chủ là Windows 11 (RTX 4060 8 GB), vào bằng SSH qua Tailscale, chỉ dùng khóa (địa chỉ không ghi vào repo vì repo công khai; xem memory của Claude hoặc hỏi A). Shell mặc định là cmd; chạy PowerShell bằng `powershell -NoProfile -Command -` qua stdin. Ổ C: gần đầy, mọi thứ để ở `D:\RVQ`.
+
+`D:\RVQ` là codec tích chập kiểu EnCodec viết bằng **PyTorch** (khác hướng MATLAB của `TASKS.md` B1): `model.py` (`EncodecSpeech`, kênh gốc C), `train.py` (L1 + mel đa thang + commitment, quantizer dropout n_q ∈ {1,2,4,8,16} ⇒ 0,5–8 kbps), `prep.py` (lọc FLAC hỏng ra `bad.txt`), `eval_snqr.py` (SNR/entropy trên `test-clean` → `results/snqr.csv`, wav mẫu), `plot.py`. Venv: `D:\RVQ\.venv` (Python 3.12, torch/torchaudio CUDA).
+
+```powershell
+# Toàn bộ: tải LibriSpeech test-clean + train-clean-100, train C = 16/32/64, đánh giá, vẽ. Log: D:\RVQ\run_all.log, runs\C*.log
+ssh <máy chủ> "D:\RVQ\run_task.bat"            # STEPS=20000, chạy run.sh bằng bash của MSYS2
+# Chỉ đánh giá lại các checkpoint đã có
+ssh <máy chủ> "cd /d D:\RVQ & .venv\Scripts\python.exe -u eval_snqr.py --data data/LibriSpeech/test-clean --runs runs/C16 runs/C32 runs/C64 --out results"
+```
+
+Trạng thái 03/12: đã train xong C16 (3,9 M tham số), C32 (14,9 M), C64 (57,5 M), mỗi cỡ 10k bước, checkpoint `runs/C*/model.pt`. `eval_snqr.py` lỗi ở dòng 63 (`-(...)` trên list: `.tolist()` đặt sai chỗ) nên chưa có `results/snqr.csv`. Muốn dùng số liệu này cho Ch. 4–5 thì phải chép các script về `src/codec/` và CSV về `results/` (quy ước truy nguồn bên dưới), rồi cập nhật Bảng 4.1–4.2 và `arch_numbers.py` cho khớp kiến trúc thật (9 510 977 tham số trong `arch_numbers.py` không trùng cỡ nào ở trên).
 
 ## Quy ước
 

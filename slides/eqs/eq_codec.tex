@@ -1,0 +1,58 @@
+% Công thức cho các slide "Codec tích chập học như thế nào", mỗi công thức một trang -> eqc1.png ... eqc14.png
+% Biên dịch: cd slides/eqs; pdflatex eq_codec.tex; rồi tách trang bằng pymupdf (xem CLAUDE.md, đổi tên eq -> eqc)
+% Cùng ký hiệu với Mục 4.2 của báo cáo (report/chapters/ch4_codec_day_du.tex).
+\documentclass[border=4pt,multi=eqp]{standalone}
+\usepackage[T5]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{tgtermes}
+\usepackage{amsmath,mathtools}
+\usepackage[varg]{newtxmath}
+\usepackage{bm,xcolor}
+\usepackage[vietnamese]{babel}
+\definecolor{hustred}{HTML}{C8102E}
+\newenvironment{eqp}{}{}
+\newcommand{\sg}{\operatorname{sg}}
+\begin{document}
+% 1 toàn cảnh một iteration
+\begin{eqp}$\displaystyle \mathbf{x}\in\mathbb{R}^{16000}\ \xrightarrow{\;E_\theta\;}\ \mathbf{z}\in\mathbb{R}^{128\times50}\ \xrightarrow{\;\mathrm{RVQ}_{n_q}\;}\ \hat{\mathbf{z}}\ \xrightarrow{\;G_\phi\;}\ \hat{\mathbf{x}}
+\ \longrightarrow\ \mathcal{L}(\mathbf{x},\hat{\mathbf{x}})\ \xrightarrow{\;\nabla\;}\ \theta,\phi\ \ (\text{Adam}),\quad \mathbf{e}_{m,k}\ (\text{EMA})$\end{eqp}
+% 2 dữ liệu
+\begin{eqp}$\displaystyle \mathbf{x} = g\,\frac{\mathbf{s}_{t_0:t_0+L}}{\max_t |s_t|},\qquad g\sim\mathcal{U}(0{,}3;\,0{,}95),\qquad t_0\sim\mathcal{U}\{0,\dots,|\mathbf{s}|-L\},\quad L=16\,000$\end{eqp}
+% 3 khởi tạo: weight norm + k-means
+\begin{eqp}$\displaystyle \mathbf{w}_c = g_c\frac{\mathbf{v}_c}{\|\mathbf{v}_c\|},\ \ \mathbf{v}_c\sim\mathcal{U}\!\Big(\!-\tfrac{1}{\sqrt{n_{\mathrm{in}}}},\tfrac{1}{\sqrt{n_{\mathrm{in}}}}\Big);\qquad
+\mathbf{e}_{m,k}\leftarrow k\text{-means}_{10}\big(\{\mathbf{r}_{m-1}\}_{\text{lô 1}}\big)$\end{eqp}
+% 4 tích chập 1D
+\begin{eqp}$\displaystyle y_c[t] = b_c + \sum_{c'=1}^{C_{\mathrm{in}}}\sum_{j=0}^{k-1} w_{c,c',j}\,x_{c'}[\,s\,t + d\,j - p\,],\qquad L_{\mathrm{out}} = \lceil L_{\mathrm{in}}/s\rceil$\end{eqp}
+% 5 khối dư + ELU
+\begin{eqp}$\displaystyle \mathbf{h} = W_{\mathrm{sc}}*\mathbf{x} + W_2*\mathrm{ELU}\big(W_1*_d\,\mathrm{ELU}(\mathbf{x})\big),\qquad
+\mathrm{ELU}(a)=\begin{cases}a, & a>0\\ e^{a}-1, & a\le 0\end{cases}$\end{eqp}
+% 6 LSTM
+\begin{eqp}$\displaystyle \begin{aligned}
+[\mathbf{i}_t;\mathbf{f}_t;\mathbf{o}_t] &= \sigma\big(W\mathbf{u}_t + U\mathbf{h}_{t-1} + \mathbf{b}\big),\qquad \tilde{\mathbf{c}}_t = \tanh(W_c\mathbf{u}_t + U_c\mathbf{h}_{t-1} + \mathbf{b}_c)\\
+\mathbf{c}_t &= \mathbf{f}_t\odot\mathbf{c}_{t-1} + \mathbf{i}_t\odot\tilde{\mathbf{c}}_t,\qquad \mathbf{h}_t = \mathbf{o}_t\odot\tanh(\mathbf{c}_t),\qquad \text{ra: } \mathbf{u}_t + \mathbf{h}_t
+\end{aligned}$\end{eqp}
+% 7 RVQ xuôi + bitrate
+\begin{eqp}$\displaystyle k_m = \arg\min_{k}\|\mathbf{r}_{m-1}-\mathbf{e}_{m,k}\|^2,\quad \mathbf{r}_m = \mathbf{r}_{m-1}-\mathbf{e}_{m,k_m},\quad
+\hat{\mathbf{z}} = \sum_{m=1}^{n_q}\mathbf{e}_{m,k_m},\quad R = 50\cdot n_q\cdot\log_2 K\ \text{bit/s}$\end{eqp}
+% 8 tích chập chuyển vị
+\begin{eqp}$\displaystyle y_c[t] = b_c + \sum_{c'}\sum_{\substack{j=0\\ s\,\mid\,(t-j)}}^{k-1} w_{c',c,j}\,x_{c'}\!\Big[\frac{t-j}{s}\Big],\qquad L_{\mathrm{out}} = s\,L_{\mathrm{in}}$\end{eqp}
+% 9 hàm mất mát
+\begin{eqp}$\displaystyle \mathcal{L} = \lambda_t\underbrace{\tfrac{1}{BL}\|\mathbf{x}-\hat{\mathbf{x}}\|_1}_{\mathcal{L}_{\mathrm{time}}}
++ \lambda_f\underbrace{\sum_{i=5}^{11}\Big(\overline{|S_i(\mathbf{x})-S_i(\hat{\mathbf{x}})|} + \overline{(S_i(\mathbf{x})-S_i(\hat{\mathbf{x}}))^2}\Big)}_{\mathcal{L}_{\mathrm{mel}}}
++ \underbrace{\sum_{m=1}^{n_q}\overline{(\mathbf{r}_{m-1}-\sg(\mathbf{e}_{m,k_m}))^2}}_{\mathcal{L}_{\mathrm{cmt}}}$\end{eqp}
+% 10 STE
+\begin{eqp}$\displaystyle \hat{\mathbf{z}}^{\mathrm{STE}} = \mathbf{z} + \sg(\hat{\mathbf{z}}-\mathbf{z})\ \Rightarrow\
+\frac{\partial\mathcal{L}}{\partial\mathbf{z}} = \frac{\partial\mathcal{L}}{\partial\hat{\mathbf{z}}} + {\color{hustred}\frac{2}{N_z}\sum_{m=1}^{n_q}(\mathbf{r}_{m-1}-\mathbf{e}_{m,k_m})}$\end{eqp}
+% 11 gradient qua weight norm
+\begin{eqp}$\displaystyle \frac{\partial\mathcal{L}}{\partial g_c} = \frac{\mathbf{v}_c^{\top}}{\|\mathbf{v}_c\|}\frac{\partial\mathcal{L}}{\partial\mathbf{w}_c},\qquad
+\frac{\partial\mathcal{L}}{\partial\mathbf{v}_c} = \frac{g_c}{\|\mathbf{v}_c\|}\Big(I-\frac{\mathbf{w}_c\mathbf{w}_c^{\top}}{\|\mathbf{w}_c\|^2}\Big)\frac{\partial\mathcal{L}}{\partial\mathbf{w}_c}$\end{eqp}
+% 12 Adam
+\begin{eqp}$\displaystyle \mathbf{m}_t=\beta_1\mathbf{m}_{t-1}+(1-\beta_1)\mathbf{g}_t,\quad
+\mathbf{v}_t=\beta_2\mathbf{v}_{t-1}+(1-\beta_2)\mathbf{g}_t^2,\quad
+\theta_t=\theta_{t-1}-\eta\frac{\mathbf{m}_t/(1-\beta_1^t)}{\sqrt{\mathbf{v}_t/(1-\beta_2^t)}+\epsilon}$\end{eqp}
+% 13 EMA + thay mã chết
+\begin{eqp}$\displaystyle N_k\leftarrow\gamma N_k+(1-\gamma)n_k,\quad \mathbf{m}_k\leftarrow\gamma\mathbf{m}_k+(1-\gamma)\!\!\sum_{\mathbf{r}\in\mathcal{B}_k}\!\!\mathbf{r},\quad
+\mathbf{e}_k=\frac{\mathbf{m}_k}{\tilde N_k};\qquad N_k<2\ \Rightarrow\ \mathbf{e}_k\leftarrow\mathbf{r}_u,\ u\sim\mathcal{U}(\text{lô})$\end{eqp}
+% 14 quantizer dropout
+\begin{eqp}$\displaystyle n_q\sim\mathcal{U}\{1,2,4,8,16\}\ \text{mỗi lô}\ \Rightarrow\ \Pr[\text{tầng } m \text{ được học}] = \tfrac{1}{5}\,\big|\{n\in\{1,2,4,8,16\}: n\ge m\}\big|$\end{eqp}
+\end{document}

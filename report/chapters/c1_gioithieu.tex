@@ -38,29 +38,18 @@ Xuất phát từ bối cảnh trên, đề tài \emph{``Mã hóa âm thanh bằ
 Để phù hợp với quy mô của một bài tập lớn và tài nguyên tính toán trong môi trường MATLAB, đề tài giới hạn phạm vi nghiên cứu như sau:
 \begin{itemize}
     \item \textbf{Loại tín hiệu và dữ liệu:} Tập trung vào tín hiệu giọng nói đơn kênh (mono) lấy mẫu ở tần số $f_s = 16\text{ kHz}$, khai thác từ tập dữ liệu chuẩn công khai LibriSpeech~\cite{panayotov2015librispeech}.
-    \item \textbf{Dải tốc độ bit:} Khảo sát vùng tốc độ bit thấp co giãn từ $0{,}5\text{ kbps}$ đến $4\text{ kbps}$ bằng một mô hình duy nhất (ứng với tốc độ khung $50\text{ khung/s}$, kích thước sổ mã $K = 1024$ và số tầng hoạt động $M \in \{1, \dots, 8\}$).
+    \item \textbf{Dải tốc độ bit:} Khảo sát vùng tốc độ bit thấp co giãn từ $0{,}5\text{ kbps}$ đến $8\text{ kbps}$ bằng một mô hình duy nhất (ứng với tốc độ khung $50\text{ khung/s}$, kích thước sổ mã $K = 1024$ và số tầng hoạt động $n_q \in \{1, 2, 4, 8, 16\}$).
     \item \textbf{Phạm vi huấn luyện:} Tập trung cài đặt phần cốt lõi gồm encoder--decoder tích chập 1D, nút thắt RVQ (cập nhật EMA, khởi tạo $k$-means, thay thế từ mã chết, quantizer dropout) và hàm mất mát tái tạo miền thời gian kết hợp phổ STFT/Mel đa độ phân giải; phần huấn luyện đối kháng (GAN) được trình bày đầy đủ ở mức cơ sở lý thuyết và xem là hướng mở rộng.
     \item \textbf{Tiêu chí đánh giá:} Đánh giá khách quan bằng tỷ số tín hiệu trên nhiễu (SNR), SNR phân đoạn (segSNR), điểm chất lượng cảm nhận khách quan ViSQOL (MOS-LQO)~\cite{chinen2020visqol}, cùng các chỉ số đặc trưng của lượng tử hóa như entropy chỉ số sổ mã, bitrate thực tế sau mã hóa entropy và độ bối rối (perplexity).
 \end{itemize}
 
-\section{Đóng góp của đề tài}\label{sec:contrib}
-
-Đề tài không nhằm vượt chất lượng của SoundStream hay EnCodec, mà nhằm \emph{cài đặt đúng và giải thích được} từng khối của một codec RVQ. Các đóng góp cụ thể:
-\begin{enumerate}
-    \item \textbf{Hệ thống hóa lý thuyết} từ lượng tử hóa vô hướng, VQ, RVQ đến codec neural, kèm quy trình huấn luyện đầu--cuối viết thành 8 bước có công thức đầy đủ cho cả lan truyền xuôi và ngược (\cref{sec:train-steps}).
-    \item \textbf{Cài đặt RVQ cổ điển trên MATLAB và kiểm chứng lý thuyết} trên giọng nói thật: méo giảm đơn điệu theo số tầng nhưng lợi ích mỗi tầng giảm dần (\cref{ch:buocdau}).
-    \item \textbf{Phân tích SQNR theo số bit} cho PCM, VQ và RVQ trên cùng dữ liệu, cho thấy vì sao RVQ chỉ được dùng ở vùng bitrate thấp (\cref{sec:sqnr-bits}).
-    \item \textbf{Phân tích sai số RVQ lan qua decoder}: mô hình ma trận độ nhạy, công thức cộng SNR và hiện tượng làm mượt của decoder MMSE, được đối chiếu với số đo trên một codec thu nhỏ (\cref{sec:error-prop,sec:exp-decoder}).
-    \item \textbf{Quan sát quá trình huấn luyện đầu--cuối} ở mức từng iteration: kiểm tra STE bằng số, theo dõi hiện tượng sụp đổ và hồi sinh sổ mã (\cref{sec:exp-train}).
-    \item \textbf{Codec tích chập đầy đủ và đánh giá} theo bitrate, so với các codec kinh điển (\cref{ch:codec,ch:eval}).
-\end{enumerate}
-
 \section{Cấu trúc báo cáo}
 
+Báo cáo đi theo đúng thứ tự một tín hiệu được xử lý và một mạng được xây dựng:
 \begin{itemize}
-    \item \textbf{\Cref{ch:lythuyet} -- Cơ sở lý thuyết:} lượng tử hóa vô hướng và vector, Lloyd/LBG/$k$-means, RVQ, kiến trúc encoder--RVQ--decoder, các kỹ thuật huấn luyện RVQ, quy trình huấn luyện từng bước, lý thuyết lan truyền sai số qua decoder, hàm mất mát và chỉ số đánh giá.
-    \item \textbf{\Cref{ch:buocdau} -- Kiểm chứng trên RVQ cổ điển và codec thu nhỏ:} RVQ trên dạng sóng giọng nói, quan hệ SQNR--số bit, sai số RVQ qua decoder và quá trình huấn luyện đầu--cuối.
-    \item \textbf{\Cref{ch:codec} -- Codec neural tích chập:} thiết kế kiến trúc, cấu hình huấn luyện và kết quả huấn luyện trên máy chủ GPU.
-    \item \textbf{\Cref{ch:eval} -- Đánh giá và so sánh:} giao thức đánh giá, so sánh với PCM, $\mu$-law, ADPCM và ablation các tham số chính.
-    \item \textbf{\Cref{ch:ketluan} -- Kết luận:} tóm tắt kết quả, hạn chế và hướng phát triển.
+    \item \textbf{\Cref{ch:kientruc} -- Kiến trúc hệ thống:} encoder -- RVQ -- decoder, tín hiệu biến đổi thế nào qua từng khối, bitrate, và cấu hình cụ thể của codec trong đề tài.
+    \item \textbf{\Cref{ch:huanluyen} -- Encoder và decoder học như thế nào:} các sai số được tính thế nào (hàm mất mát, chỉ số đánh giá) và mạng được cập nhật thế nào (lan truyền ngược, Adam), viết thành 8 bước có công thức.
+    \item \textbf{\Cref{ch:rvq} -- Lượng tử hóa vector dư:} nguyên lý VQ và RVQ, cách xây dựng sổ mã ($k$-means, EMA, STE, quantizer dropout), sai số lượng tử lan qua decoder, và căn cứ chọn số tầng, kích thước sổ mã, chiều vector.
+    \item \textbf{\Cref{ch:thucnghiem} -- Thực nghiệm và kết quả:} RVQ cổ điển, codec thu nhỏ, codec tích chập huấn luyện trên GPU và giao thức đánh giá.
+    \item \textbf{\Cref{ch:ketluan} -- Đóng góp và kết luận.}
 \end{itemize}

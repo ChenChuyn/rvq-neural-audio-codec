@@ -1,0 +1,20 @@
+% Loss huấn luyện codec tích chập theo bước (data/codec_log.csv, sinh bởi src/codec/log_to_csv.py)
+\pgfplotsset{onlyC/.style={unbounded coords=discard, x filter/.expression={\thisrow{C}==#1 ? x : nan}}}
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=3 by 1, horizontal sep=1.6cm}, width=5.6cm, height=5cm,
+  xlabel={Bước huấn luyện ($\times10^3$)}, grid=major,
+  legend style={font=\footnotesize}, legend pos=north east, every axis plot/.append style={thick}]
+\nextgroupplot[ylabel={$\mathcal{L}_{\mathrm{mel}}$}, ymax=5]
+  \addplot[hustred] table[x expr=\thisrow{step}/1000, y=mel, col sep=comma, onlyC=16] {data/codec_log.csv}; \addlegendentry{C16}
+  \addplot[blue!70!black] table[x expr=\thisrow{step}/1000, y=mel, col sep=comma, onlyC=32] {data/codec_log.csv}; \addlegendentry{C32}
+  \addplot[green!50!black] table[x expr=\thisrow{step}/1000, y=mel, col sep=comma, onlyC=64] {data/codec_log.csv}; \addlegendentry{C64}
+\nextgroupplot[ylabel={$\mathcal{L}_{\mathrm{time}}$ (L1)}, ymin=0, ymax=0.12, yticklabel style={/pgf/number format/fixed, /pgf/number format/use comma}]
+  \addplot[hustred] table[x expr=\thisrow{step}/1000, y=l1, col sep=comma, onlyC=16] {data/codec_log.csv};
+  \addplot[blue!70!black] table[x expr=\thisrow{step}/1000, y=l1, col sep=comma, onlyC=32] {data/codec_log.csv};
+  \addplot[green!50!black] table[x expr=\thisrow{step}/1000, y=l1, col sep=comma, onlyC=64] {data/codec_log.csv};
+\nextgroupplot[ylabel={$\mathcal{L}_{\mathrm{cmt}}$}]
+  \addplot[hustred] table[x expr=\thisrow{step}/1000, y=commit, col sep=comma, onlyC=16] {data/codec_log.csv};
+  \addplot[blue!70!black] table[x expr=\thisrow{step}/1000, y=commit, col sep=comma, onlyC=32] {data/codec_log.csv};
+  \addplot[green!50!black] table[x expr=\thisrow{step}/1000, y=commit, col sep=comma, onlyC=64] {data/codec_log.csv};
+\end{groupplot}
+\end{tikzpicture}

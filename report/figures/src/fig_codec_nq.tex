@@ -1,0 +1,27 @@
+% Chất lượng codec tích chập theo số tầng n_q (data/snqr.csv từ src/codec/eval_snqr.py,
+% data/codec_visqol_mean.csv từ src/codec/visqol_codec.m; hàng 19-20 của bảng ViSQOL là mốc nhiễu 10/20 dB)
+\pgfplotsset{onlyC/.style={unbounded coords=discard, x filter/.expression={\thisrow{C}==#1 ? x : nan}}}
+\pgfplotstableread[col sep=comma]{data/codec_visqol_mean.csv}\vqtab
+\pgfplotstablegetelem{19}{mean_moslqo}\of\vqtab \let\vqten\pgfplotsretval
+\pgfplotstablegetelem{20}{mean_moslqo}\of\vqtab \let\vqtwenty\pgfplotsretval
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=3 by 1, horizontal sep=1.6cm}, width=5.6cm, height=5cm,
+  xlabel={Số tầng $n_q$}, grid=major, xtick={0,2,4,8,16}, xmin=-0.5, xmax=16.5,
+  legend style={font=\footnotesize}, every axis plot/.append style={thick}]
+\nextgroupplot[ylabel={SQNR latent (dB)}, legend pos=south east]
+  \addplot[hustred, mark=*, mark size=1.2pt] table[x=n_q, y=sqnr_z, col sep=comma, onlyC=16] {data/snqr.csv}; \addlegendentry{C16}
+  \addplot[blue!70!black, mark=square*, mark size=1.2pt] table[x=n_q, y=sqnr_z, col sep=comma, onlyC=32] {data/snqr.csv}; \addlegendentry{C32}
+  \addplot[green!50!black, mark=triangle*, mark size=1.5pt] table[x=n_q, y=sqnr_z, col sep=comma, onlyC=64] {data/snqr.csv}; \addlegendentry{C64}
+\nextgroupplot[ylabel={Entropy chỉ số $H_m$ (bit)}, ymin=0, ymax=10.5]
+  \addplot[hustred, mark=*, mark size=1.2pt] table[x=n_q, y=entropy_bits, col sep=comma, onlyC=16] {data/snqr.csv};
+  \addplot[blue!70!black, mark=square*, mark size=1.2pt] table[x=n_q, y=entropy_bits, col sep=comma, onlyC=32] {data/snqr.csv};
+  \addplot[green!50!black, mark=triangle*, mark size=1.5pt] table[x=n_q, y=entropy_bits, col sep=comma, onlyC=64] {data/snqr.csv};
+  \draw[dashed, gray] (axis cs:-0.5,10) -- (axis cs:16.5,10) node[pos=0.5, below, font=\footnotesize] {$\log_2 K = 10$};
+\nextgroupplot[ylabel={ViSQOL MOS-LQO}, ymin=1, ymax=4]
+  \addplot[hustred, mark=*, mark size=1.2pt] table[x=n_q, y=mean_moslqo, col sep=comma, onlyC=16] {data/codec_visqol_mean.csv};
+  \addplot[blue!70!black, mark=square*, mark size=1.2pt] table[x=n_q, y=mean_moslqo, col sep=comma, onlyC=32] {data/codec_visqol_mean.csv};
+  \addplot[green!50!black, mark=triangle*, mark size=1.5pt] table[x=n_q, y=mean_moslqo, col sep=comma, onlyC=64] {data/codec_visqol_mean.csv};
+  \draw[dashed, gray] (axis cs:-0.5,\vqten) -- (axis cs:16.5,\vqten) node[pos=0.5, above, font=\footnotesize] {nhiễu trắng 10\,dB};
+  \draw[dotted, gray, thick] (axis cs:-0.5,\vqtwenty) -- (axis cs:16.5,\vqtwenty) node[pos=0.5, above, font=\footnotesize] {nhiễu trắng 20\,dB};
+\end{groupplot}
+\end{tikzpicture}
