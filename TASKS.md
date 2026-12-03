@@ -36,6 +36,7 @@ Codec tích chập (PyTorch, `src/codec/`) đã train trên máy chủ: C16 / C3
 ## Nguyên tắc chung cho B và C
 
 - **B và C chỉ chạy trên máy cá nhân.** Không cần quyền vào máy chủ GPU; mọi việc huấn luyện lớn do A chạy.
+- **Ngân sách thời gian: tổng thời gian máy chạy ≤ 2–3 giờ** mỗi người (tính cho laptop yếu, chỉ CPU). Lần chạy đầu tiên của mỗi việc: ghi lại thời gian; nếu dự tính vượt ngân sách thì giảm số bước/số câu theo ghi chú trong bảng, không cần hỏi lại.
 - Mỗi việc nộp lại gồm: **script** đã chạy, **CSV** trong `results/`, và **một báo cáo ngắn** `notes/B.md` hoặc `notes/C.md` (Markdown, tiếng Việt): mục đích, lệnh đã chạy, cấu hình máy (CPU/GPU, thời gian chạy), bảng số liệu, 3–5 câu nhận xét. A chuyển báo cáo này vào LaTeX (Ch. 5) và slide, nên B, C **không cần cài LaTeX**.
 - Nộp bằng Pull Request (mục "Cách làm việc" dưới). Không quen git thì nén thư mục gửi A, nhưng PR được ưu tiên.
 
@@ -53,8 +54,8 @@ Chuẩn bị: Python 3.12, `pip install torch torchaudio soundfile numpy` (bản
 
 | Việc | Hạn | Nộp lại |
 |---|---|---|
-| B1. Kiểm tra môi trường: `python src/codec/overfit_check.py --data data/librispeech/LibriSpeech/dev-clean --steps 300` | 04/12 | Dòng log cuối + thời gian chạy trong `notes/B.md` |
-| B2. Hai lần chạy **không RVQ**, C = 16, `--bs 8 --steps 500`: (a) `--no_rvq --lt 1 --lf 1` (cấu hình đang lỗi); (b) `--no_rvq --lt 1 --lf 0` (chỉ L1). Rồi `python src/codec/delay_check.py --data <dev-clean> --runs runs/<a> runs/<b> --n_files 10` | 06/12 | `results/diag_local.csv` (cấu hình, L1 đầu/cuối, SNR trước/sau bù trễ) + nhận xét: có giống kết quả máy chủ không |
+| B1. Kiểm tra môi trường: `python src/codec/overfit_check.py --data data/librispeech/LibriSpeech/dev-clean --steps 200` (≈ 5–10 phút) | 04/12 | Dòng log cuối + thời gian chạy trong `notes/B.md` |
+| B2. Hai lần chạy **không RVQ**, C = 16, `--bs 8 --steps 300` (≈ 20–40 phút mỗi lần; quá 45 phút thì giảm `--steps 150`): (a) `--no_rvq --lt 1 --lf 1` (cấu hình đang lỗi); (b) `--no_rvq --lt 1 --lf 0` (chỉ L1). Rồi `python src/codec/delay_check.py --data <dev-clean> --runs runs/<a> runs/<b> --n_files 5` | 06/12 | `results/diag_local.csv` (cấu hình, L1 đầu/cuối, SNR trước/sau bù trễ) + nhận xét: có giống kết quả máy chủ không |
 | B3. Viết đoạn giải thích (Markdown) vì sao loss mel không ràng buộc pha nên dạng sóng có thể sai dù phổ đúng, dùng số của B2 và số A gửi; slide trong `slides/parts/b_codec.py` | 08/12 | `notes/B.md` + `python slides/build_slides.py` chạy không lỗi |
 
 ## Thành viên C – So sánh với codec kinh điển và ablation (MATLAB)
@@ -66,8 +67,8 @@ Chuẩn bị: MATLAB có Audio Toolbox (cho `visqol`), Signal Processing, Statis
 | Việc | Hạn | Nộp lại |
 |---|---|---|
 | C1. `src/eval/evaluate_codec.m`: nhận tín hiệu gốc + tái tạo, trả SNR, segSNR, ViSQOL (chế độ speech, như `src/codec/visqol_codec.m`) | 04/12 | `src/eval/test_evaluate.m` pass (giống hệt ⇒ SNR = Inf; nhiễu biết trước ⇒ SNR đúng ±0,1 dB) |
-| C2. Baseline PCM (giảm bit), μ-law G.711, RVQ cổ điển (`src/baseline/rvq_*.m`) trên **10 câu `test-clean`**, trong đó có 3 câu gốc của `results/codec_wav/`; đo bằng C1 | 05/12 | `results/eval_baselines.csv` (method, kbps, file, snr, segsnr, visqol) |
-| C3. Ablation: chép `src/baseline/exp_train_steps.m` thành hàm `src/eval/ablation_train.m(cfg)` (không sửa file gốc), chạy 6 lần, mỗi lần đổi một tham số: D ∈ {8, 16, 32} và ngưỡng mã chết ∈ {0; 0,05; 0,5} | 06/12 | `results/ablation.csv` (tham số, giá trị, n_q, snr, perplexity) |
+| C2. Baseline PCM (giảm bit), μ-law G.711, RVQ cổ điển (`src/baseline/rvq_*.m`) trên **10 câu `test-clean`** (≈ 20–30 phút gồm ViSQOL; chậm thì giảm còn 5 câu, phải giữ 3 câu của `results/codec_wav/`), trong đó có 3 câu gốc của `results/codec_wav/`; đo bằng C1 | 05/12 | `results/eval_baselines.csv` (method, kbps, file, snr, segsnr, visqol) |
+| C3. Ablation: chép `src/baseline/exp_train_steps.m` thành hàm `src/eval/ablation_train.m(cfg)` (không sửa file gốc), chạy 6 lần, mỗi lần đổi một tham số: D ∈ {8, 16, 32} và ngưỡng mã chết ∈ {0; 0,05; 0,5}. Đặt `cfg.epochs = 3` (bản gốc 10; SNR đã gần bão hòa ở epoch 3–4). Đo thời gian lần đầu; nếu > 20 phút/lần thì chỉ chạy D ∈ {8, 16, 32} | 06/12 | `results/ablation.csv` (tham số, giá trị, n_q, snr, perplexity) |
 | C4. Hình ViSQOL và SNR theo kbps (thang log) cho mọi baseline + điểm codec tích chập (`results/codec_visqol.csv`), vẽ bằng MATLAB lưu `results/figures/`; bảng tổng hợp; nhận xét: cần bao nhiêu kbps để đạt cùng ViSQOL, tham số ablation nào quan trọng nhất | 07/12 | Hình + `notes/C.md` |
 | C5. Slide trong `slides/parts/c_eval.py` | 08/12 | `python slides/build_slides.py` chạy không lỗi |
 
