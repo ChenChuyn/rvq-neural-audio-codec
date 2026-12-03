@@ -35,11 +35,13 @@ Dữ liệu: LibriSpeech `dev-clean` giải nén vào `data/librispeech/LibriSpe
 - `slides/build_slides.py`: dựng toàn bộ deck từ đầu bằng code (layout 13 = slide tiêu đề, 4 = nội dung), mỗi slide có ghi chú thuyết trình qua `notes()`. Sửa slide bằng cách sửa script, không sửa tay file .pptx. Deck đi cùng mạch với báo cáo (6 phần, cùng thứ tự chương). Công thức của codec tích chập: `slides/eqs/eq_codec.tex` → `eqc*.png`. Slide bổ sung của thành viên B/C nằm ở `slides/parts/*.py`, được `exec()` cuối phần 5 (trước "Đóng góp") và dùng chung các hàm của script. Nếu PowerPoint đang mở file .pptx thì lưu sẽ lỗi `PermissionError`.
 - `sources/`: tóm tắt tài liệu (`sources.md`, `lit_decoder_error.md`) và prompt đã giao cho agent khác.
 
-## Máy chủ GPU (pipeline PyTorch, chưa có trong git)
+## Máy chủ GPU (chỉ thành viên A dùng)
+
+Thành viên B, C không có quyền vào máy chủ: chạy `src/codec/*.py` trên máy cá nhân (tự dùng CPU nếu không có GPU) theo `TASKS.md`. Phần dưới chỉ dành cho A.
 
 Máy chủ là Windows 11 (RTX 4060 8 GB), vào bằng SSH qua Tailscale, chỉ dùng khóa (địa chỉ không ghi vào repo vì repo công khai; xem memory của Claude hoặc hỏi A). Shell mặc định là cmd; chạy PowerShell bằng `powershell -NoProfile -Command -` qua stdin. Ổ C: gần đầy, mọi thứ để ở `D:\RVQ`.
 
-`D:\RVQ` là codec tích chập kiểu EnCodec viết bằng **PyTorch** (khác hướng MATLAB của `TASKS.md` B1): `model.py` (`EncodecSpeech`, kênh gốc C), `train.py` (L1 + mel đa thang + commitment, quantizer dropout n_q ∈ {1,2,4,8,16} ⇒ 0,5–8 kbps), `prep.py` (lọc FLAC hỏng ra `bad.txt`), `eval_snqr.py` (SNR/entropy trên `test-clean` → `results/snqr.csv`, wav mẫu), `plot.py`. Venv: `D:\RVQ\.venv` (Python 3.12, torch/torchaudio CUDA).
+`D:\RVQ` chứa bản chạy của codec tích chập PyTorch, mã nguồn đồng bộ với `src/codec/` (xem `src/codec/README.md`): `model.py` (`EncodecSpeech`, kênh gốc C), `train.py` (L1 + mel đa thang + commitment, quantizer dropout n_q ∈ {1,2,4,8,16} ⇒ 0,5–8 kbps), `prep.py` (lọc FLAC hỏng ra `bad.txt`), `eval_snqr.py` (SNR/entropy trên `test-clean` → `results/snqr.csv`, wav mẫu), `plot.py`. Venv: `D:\RVQ\.venv` (Python 3.12, torch/torchaudio CUDA).
 
 ```powershell
 # Toàn bộ: tải LibriSpeech test-clean + train-clean-100, train C = 16/32/64, đánh giá, vẽ. Log: D:\RVQ\run_all.log, runs\C*.log
@@ -48,7 +50,7 @@ ssh <máy chủ> "D:\RVQ\run_task.bat"            # STEPS=20000, chạy run.sh b
 ssh <máy chủ> "cd /d D:\RVQ & .venv\Scripts\python.exe -u eval_snqr.py --data data/LibriSpeech/test-clean --runs runs/C16 runs/C32 runs/C64 --out results"
 ```
 
-Trạng thái 03/12: đã train xong C16 (3,9 M tham số), C32 (14,9 M), C64 (57,5 M), mỗi cỡ 10k bước, checkpoint `runs/C*/model.pt`. `eval_snqr.py` lỗi ở dòng 63 (`-(...)` trên list: `.tolist()` đặt sai chỗ) nên chưa có `results/snqr.csv`. Muốn dùng số liệu này cho Ch. 4–5 thì phải chép các script về `src/codec/` và CSV về `results/` (quy ước truy nguồn bên dưới), rồi cập nhật Bảng 4.1–4.2 và `arch_numbers.py` cho khớp kiến trúc thật (9 510 977 tham số trong `arch_numbers.py` không trùng cỡ nào ở trên).
+Trạng thái 03/12: C16/C32/C64 (3,9 / 14,9 / 57,5 M tham số, 10k bước) đã đánh giá (`results/snqr.csv`, `results/codec_visqol*.csv`): RVQ tốt nhưng encoder–decoder không học được dạng sóng (SI-SNR ≈ −30 dB kể cả khi bỏ RVQ). Đang tìm cấu hình bằng `src/codec/run_fix.bat`; chi tiết ở `TASKS.md`.
 
 ## Quy ước
 
