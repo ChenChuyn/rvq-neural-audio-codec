@@ -67,7 +67,7 @@ def main():
     p.add_argument("--workers", type=int, default=4)  # Windows spawn: giữ nhỏ
     a = p.parse_args()
     os.makedirs(a.out, exist_ok=True)
-    dev = "cuda"
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
     m = EncodecSpeech(C=a.C, n_q=a.n_q).to(dev)
     mel = MelLoss().to(dev)
     opt = torch.optim.Adam(m.parameters(), a.lr, betas=(0.5, 0.9))

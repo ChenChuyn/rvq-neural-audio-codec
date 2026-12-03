@@ -18,9 +18,10 @@ def main():
     torch.manual_seed(0)
     f = sorted(glob.glob(os.path.join(a.data, "**", "*.flac"), recursive=True))[0]
     x, _ = sf.read(f, dtype="float32", frames=32000)
-    x = torch.from_numpy(x[16000:32000]).cuda()[None, None]
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    x = torch.from_numpy(x[16000:32000]).to(dev)[None, None]
     x = x / x.abs().max() * 0.9
-    m = EncodecSpeech(C=a.C).cuda()
+    m = EncodecSpeech(C=a.C).to(dev)
     if a.no_lstm:
         for net in (m.enc.net, m.dec.net):
             for i, mod in enumerate(net):

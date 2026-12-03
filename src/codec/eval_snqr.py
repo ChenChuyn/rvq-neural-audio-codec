@@ -84,7 +84,7 @@ def main():
     files = files[:: max(1, len(files) // a.n_files)][: a.n_files]  # lấy đều các speaker
     rows = []
     for r in a.runs:
-        rows += evaluate(os.path.join(r, "model.pt"), files, "cuda", os.path.join(a.out, "wav", os.path.basename(r)))
+        rows += evaluate(os.path.join(r, "model.pt"), files, "cuda" if torch.cuda.is_available() else "cpu", os.path.join(a.out, "wav", os.path.basename(r)))
         print(f"done {r}", flush=True)
     with open(os.path.join(a.out, "snqr.csv"), "w", newline="") as f:
         w = csv.DictWriter(f, rows[0].keys()); w.writeheader(); w.writerows(rows)
