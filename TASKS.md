@@ -29,7 +29,7 @@ Codec tích chập (PyTorch, `src/codec/`) đã train trên máy chủ: C16 / C3
 - **RVQ hoạt động tốt:** SQNR latent 35–53 dB.
 - **Encoder–decoder chưa học được:** ViSQOL chỉ 1,2–1,8, kém cả mốc nhiễu trắng 10 dB (2,38). Thử λ_t = 10 thì mô hình sụp về im lặng.
 - Thí nghiệm học thuộc một đoạn (`overfit_check.py`) đạt 37 dB ⇒ kiến trúc đúng, **lỗi ở cấu hình huấn luyện**. Nghi vấn: (1) commitment loss cộng dồn qua tới 16 tầng (EnCodec lấy trung bình); (2) ngưỡng thay từ mã chết = 2 trong khi mỗi batch trung bình chỉ ~1,6 lần chọn/từ mã ⇒ sổ mã bị reset liên tục; (3) tập train trên máy chủ mới có 4 483 / ~28 500 file của `train-clean-100`.
-- Đang chạy chẩn đoán E1 (`--no_rvq`) và E2 (`--cmt_mean`) bằng `src/codec/run_diag.bat`. A sẽ ghi kết quả vào mục "Chẩn đoán" của Ch. 5 khi có.
+- **Kết quả chẩn đoán 03/12** (`src/codec/run_diag.bat`, 3k bước C16, `results_diag/` trên máy chủ): E1 bỏ hẳn RVQ (`--no_rvq`) vẫn cho SNR −2,4 dB, SI-SNR −30 dB ở n_q = 0; E2 (`--cmt_mean`) giống vậy dù SQNR latent 12–24 dB. L1 huấn luyện đứng ở ~0,08 suốt 3k bước. ⇒ **Nghi vấn (1), (2) không phải nguyên nhân chính**: chính autoencoder không học được dạng sóng khi train trên nhiều đoạn với loss L1 + mel, trong khi học thuộc một đoạn với L1 thì được.
 
 ---
 
@@ -39,8 +39,8 @@ Codec tích chập (PyTorch, `src/codec/`) đã train trên máy chủ: C16 / C3
 
 | Việc | Hạn | Xong khi |
 |---|---|---|
-| B1. Đọc `src/codec/README.md`, `train.py`, `model.py`, mục `sec:codec-discussion` trong `c5_thucnghiem.tex`. Xem kết quả E1/E2 (A gửi) | 04/12 | Hiểu vì sao mô hình hiện tại hỏng |
-| B2. Sửa `model.py`/`train.py`: commitment lấy trung bình theo tầng (mặc định), ngưỡng mã chết tỉ lệ theo batch (ví dụ `N_k < 0,01·B·T/K` hoặc bỏ thay mã trong 1k bước đầu), thêm ghi **perplexity từng tầng** vào log. Chạy thử 1k bước C16 trên máy chủ | 05/12 | Log 1k bước: mel giảm, L1 giảm, perplexity tầng 1 > 100 |
+| B1. Đọc `src/codec/README.md`, `train.py`, `model.py`, mục `sec:codec-discussion` trong `c5_thucnghiem.tex` và kết quả E1/E2 ở trên. Tìm vì sao autoencoder (không RVQ) không học: chạy `--no_rvq` (a) `--lf 0 --lt 1` chỉ L1, (b) như (a) nhưng `--lr` nhỏ hơn, (c) đo độ trễ đầu ra–đầu vào bằng tương quan chéo (lệch pha/độ trễ làm SNR âm dù mel đúng). Mỗi lần 3k bước C16 | 05/12 | Tìm được cấu hình mà SNR test ở n_q = 0 > 5 dB sau 3k bước |
+| B2. Khi B1 xong, bật lại RVQ với cấu hình đó; đồng thời sửa `model.py`/`train.py`: commitment lấy trung bình theo tầng (mặc định), ngưỡng mã chết tỉ lệ theo batch (ví dụ `N_k < 0,01·B·T/K` hoặc bỏ thay mã trong 1k bước đầu), thêm ghi **perplexity từng tầng** vào log. Chạy thử 1k bước C16 trên máy chủ | 05/12 | Log 1k bước: mel giảm, L1 giảm, perplexity tầng 1 > 100 |
 | B3. Tải đủ `train-clean-100` vào `D:\RVQ\data`, chạy lại `prep.py` | 05/12 | `bad.txt` + số file train ghi trong PR |
 | B4. Train lại **C16 rồi C32**, ≥ 20k bước mỗi cỡ, thư mục mới `runs/C16_v2`, `runs/C32_v2` (không ghi đè run cũ, Ch. 5 vẫn dùng làm “trước khi sửa”). C64 chỉ làm nếu còn thời gian | 07/12 | Checkpoint + log trên máy chủ |
 | B5. Đánh giá: `eval_snqr.py` (→ `results/snqr_v2.csv`) và `src/codec/visqol_codec.m` (→ `results/codec_visqol_v2.csv`); `log_to_csv.py` → `results/codec_log_v2.csv`. Chép CSV về repo | 07/12 | CSV trong `results/` |
@@ -82,6 +82,6 @@ Ghi chú: ngưỡng mã chết trong ablation (C4) là câu hỏi B đang gặp 
 ## Dùng AI (Claude Pro / ChatGPT Plus)
 
 - **Claude Code** (có trong Claude Pro): mở thư mục repo, Claude tự đọc `CLAUDE.md`. Câu mở đầu gợi ý:
-  > Đọc CLAUDE.md, TASKS.md và src/codec/README.md. Tôi là thành viên B, làm việc B2. Đọc mục "Codec tích chập: chẩn đoán" trong report/chapters/c5_thucnghiem.tex trước.
+  > Đọc CLAUDE.md, TASKS.md và src/codec/README.md. Tôi là thành viên B, làm việc B1. Đọc mục "Codec tích chập: chẩn đoán" trong report/chapters/c5_thucnghiem.tex trước.
 - **Codex** (có trong ChatGPT Plus): mở repo, Codex tự đọc `AGENTS.md` (trỏ về cùng hướng dẫn). Câu mở đầu tương tự, thay phần việc của bạn.
 - AI viết code thì bạn vẫn phải **chạy và hiểu** kết quả; ghi trong PR những gì AI đã làm. Không dán khóa API, mật khẩu, địa chỉ máy chủ vào chat hay vào repo.
