@@ -1,0 +1,8 @@
+method,kbps_visqol_2.5,kbps_visqol_3.0,kbps_visqol_3.5,kbps_visqol_4.0,kbps_visqol_4.5
+ADPCM,32,32,32,32,48
+Codec tích chập C16,NaN,NaN,NaN,NaN,NaN
+Codec tích chập C32,NaN,NaN,NaN,NaN,NaN
+Codec tích chập C64,NaN,NaN,NaN,NaN,NaN
+PCM,80,96,96,128,144
+RVQ,16,16,32,48,80
+mu-law,128,128,128,128,128
