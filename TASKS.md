@@ -41,21 +41,23 @@ Codec tích chập (PyTorch, `src/codec/`) đã train trên máy chủ: C16 / C3
 
 ---
 
-## Thành viên B – Chẩn đoán codec tích chập ở quy mô nhỏ (Python)
+## Việc chính – A (máy chủ GPU)
 
-**Mục tiêu:** tìm ra vì sao autoencoder không học dạng sóng (xem "Kết quả chẩn đoán 03/12" ở trên), bằng các lần chạy ngắn trên máy mình. A sẽ dùng cấu hình B tìm được để train lại trên máy chủ.
+Tìm cấu hình để autoencoder học được dạng sóng (đang chạy `src/codec/run_fix.bat`: chỉ L1, giảm lr, giảm trọng số mel, đo độ trễ bằng `delay_check.py`), sửa huấn luyện, train lại C16/C32, đánh giá, viết kết quả codec tích chập vào Ch. 5. **B và C không phụ thuộc vào việc này và ngược lại.**
 
-Chuẩn bị: Python 3.12, `pip install torch torchaudio soundfile numpy` (bản CPU được; có GPU NVIDIA thì cài bản CUDA). Tải `dev-clean.tar.gz` từ <https://www.openslr.org/12>, giải nén vào `data/librispeech/`. Các script trong `src/codec/` tự chạy trên CPU nếu không có GPU.
+## Thành viên B – Kiểm chứng độc lập trên máy cá nhân (Python, phụ trợ)
+
+**Mục tiêu:** lặp lại chẩn đoán của A trên dữ liệu khác (`dev-clean`) và máy khác để kết luận chắc hơn, rồi viết phần giải thích + slide. Nếu không kịp, báo cáo vẫn đủ phần chính.
+
+Chuẩn bị: Python 3.12, `pip install torch torchaudio soundfile numpy` (bản CPU được). Tải `dev-clean.tar.gz` từ <https://www.openslr.org/12>, giải nén vào `data/librispeech/`. Các script trong `src/codec/` tự chạy trên CPU nếu không có GPU.
 
 | Việc | Hạn | Nộp lại |
 |---|---|---|
-| B1. Kiểm tra môi trường: `python src/codec/overfit_check.py --data data/librispeech/LibriSpeech/dev-clean --steps 500`. Kết quả máy chủ: 37 dB sau 1500 bước | 04/12 | Dòng log cuối + thời gian chạy trong `notes/B.md` |
-| B2. Tái hiện lỗi và thử sửa, **không RVQ**, C = 16, `--bs 8 --steps 1000`, mỗi cấu hình một `--out runs/<tên>`: (a) `--no_rvq --lt 1 --lf 1` (tái hiện lỗi); (b) `--no_rvq --lt 1 --lf 0` (chỉ L1); (c) như (b) với `--lr 1e-4`; (d) như (a) với `--lf 0.1`. Đánh giá bằng `eval_snqr.py --data <dev-clean> --runs runs/<tên> --n_files 20 --out results_local` (đọc dòng n_q = 0) | 05/12 | `results/diag_local.csv` (cấu hình, L1 đầu/cuối, mel đầu/cuối, SNR, SI-SNR ở n_q = 0) + nhận xét: loss nào làm hỏng dạng sóng |
-| B3. Viết `src/codec/delay_check.py`: lấy một checkpoint của B2, tính tương quan chéo giữa đầu vào và đầu ra, in độ trễ (mẫu) và SNR sau khi bù trễ. Nếu SNR sau bù trễ cao hơn hẳn ⇒ lỗi là lệch thời gian, không phải mạng không học | 05/12 | Bảng độ trễ + SNR trước/sau bù trong `notes/B.md` |
-| B4. Từ B2–B3, đề xuất cấu hình cho A train lại (giá trị `--lt`, `--lf`, `--lr`, có cần sửa code không). Nếu sửa `train.py`/`model.py` thì kèm 1000 bước thử chứng minh L1 giảm | 06/12 | Mục "Đề xuất" trong `notes/B.md` |
-| B5. Slide cho phần chẩn đoán trong `slides/parts/b_codec.py` (python-pptx, xem hàm có sẵn ở đầu file) | 08/12 | `python slides/build_slides.py` chạy không lỗi |
+| B1. Kiểm tra môi trường: `python src/codec/overfit_check.py --data data/librispeech/LibriSpeech/dev-clean --steps 300` | 04/12 | Dòng log cuối + thời gian chạy trong `notes/B.md` |
+| B2. Hai lần chạy **không RVQ**, C = 16, `--bs 8 --steps 500`: (a) `--no_rvq --lt 1 --lf 1` (cấu hình đang lỗi); (b) `--no_rvq --lt 1 --lf 0` (chỉ L1). Rồi `python src/codec/delay_check.py --data <dev-clean> --runs runs/<a> runs/<b> --n_files 10` | 06/12 | `results/diag_local.csv` (cấu hình, L1 đầu/cuối, SNR trước/sau bù trễ) + nhận xét: có giống kết quả máy chủ không |
+| B3. Viết đoạn giải thích (Markdown) vì sao loss mel không ràng buộc pha nên dạng sóng có thể sai dù phổ đúng, dùng số của B2 và số A gửi; slide trong `slides/parts/b_codec.py` | 08/12 | `notes/B.md` + `python slides/build_slides.py` chạy không lỗi |
 
-## Thành viên C – Đánh giá, baseline, ablation (MATLAB)
+## Thành viên C – So sánh với codec kinh điển và ablation (MATLAB)
 
 **Mục tiêu:** so codec của nhóm với codec kinh điển cùng bitrate, và chọn thông số bằng ablation. Giao thức đã viết sẵn ở Ch. 5 (`sec:eval-protocol`, `sec:eval-baselines`, `sec:eval-ablation`), **làm đúng theo đó**.
 
@@ -64,12 +66,12 @@ Chuẩn bị: MATLAB có Audio Toolbox (cho `visqol`), Signal Processing, Statis
 | Việc | Hạn | Nộp lại |
 |---|---|---|
 | C1. `src/eval/evaluate_codec.m`: nhận tín hiệu gốc + tái tạo, trả SNR, segSNR, ViSQOL (chế độ speech, như `src/codec/visqol_codec.m`) | 04/12 | `src/eval/test_evaluate.m` pass (giống hệt ⇒ SNR = Inf; nhiễu biết trước ⇒ SNR đúng ±0,1 dB) |
-| C2. Baseline PCM (giảm bit), μ-law G.711, ADPCM, RVQ cổ điển (`src/baseline/rvq_*.m`) trên **20 câu `test-clean`**, trong đó có 3 câu gốc của `results/codec_wav/`; đo bằng C1 | 05/12 | `results/eval_baselines.csv` (method, kbps, file, snr, segsnr, visqol) |
-| C3. Ablation trên `src/baseline/exp_train_steps.m` theo Bảng thiết kế ablation: D ∈ {8,16,32}, β ∈ {0,1; 0,25; 1}, p_dropout ∈ {0; 0,5; 1}, ngưỡng mã chết ∈ {0; 0,05; 0,5}, mỗi lần đổi một tham số | 06/12 | `results/ablation.csv` (tham số, giá trị, n_q, snr, perplexity) |
+| C2. Baseline PCM (giảm bit), μ-law G.711, RVQ cổ điển (`src/baseline/rvq_*.m`) trên **10 câu `test-clean`**, trong đó có 3 câu gốc của `results/codec_wav/`; đo bằng C1 | 05/12 | `results/eval_baselines.csv` (method, kbps, file, snr, segsnr, visqol) |
+| C3. Ablation: chép `src/baseline/exp_train_steps.m` thành hàm `src/eval/ablation_train.m(cfg)` (không sửa file gốc), chạy 6 lần, mỗi lần đổi một tham số: D ∈ {8, 16, 32} và ngưỡng mã chết ∈ {0; 0,05; 0,5} | 06/12 | `results/ablation.csv` (tham số, giá trị, n_q, snr, perplexity) |
 | C4. Hình ViSQOL và SNR theo kbps (thang log) cho mọi baseline + điểm codec tích chập (`results/codec_visqol.csv`), vẽ bằng MATLAB lưu `results/figures/`; bảng tổng hợp; nhận xét: cần bao nhiêu kbps để đạt cùng ViSQOL, tham số ablation nào quan trọng nhất | 07/12 | Hình + `notes/C.md` |
 | C5. Slide trong `slides/parts/c_eval.py` | 08/12 | `python slides/build_slides.py` chạy không lỗi |
 
-Ghi chú: ngưỡng mã chết (C3) cũng là nghi vấn ở codec tích chập; có kết quả thì gửi B sớm.
+Ghi chú: ngưỡng mã chết (C3) cũng là nghi vấn ở codec tích chập; có kết quả thì gửi A sớm.
 
 ---
 
