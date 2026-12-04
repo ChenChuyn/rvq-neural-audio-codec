@@ -637,7 +637,7 @@ table(s, 0.6, 1.05, 12.1, [["Triệu chứng", "Số đo", "Giải thích"],
                            ["Thêm tầng không đổi chất lượng", "SQNR latent 35–53 dB", "Lỗi mạng ≫ lỗi lượng tử"],
                            ["L_cmt tăng về cuối", "0,03 → 0,5–1,3", "Encoder chưa hội tụ"]],
       [3.6, 4.0, 4.5], size=14, h_row=0.6)
-takeaway(s, "Thử nghiệm: train lại C16 với λ_t = 10 (dạng sóng ngang hàng mel) – kết quả ở slide sau", y=5.0)
+takeaway(s, "Kiểm chứng bằng thí nghiệm bỏ từng thành phần (B: dev-clean, A: máy chủ) – các slide sau", y=5.0)
 
 for part in sorted((ROOT / "slides" / "parts").glob("*.py")):
     exec(part.read_text(encoding="utf-8"))
@@ -656,21 +656,22 @@ table(s, 0.6, 1.05, 12.1, [
     ["3", "Phân tích SQNR theo số bit (VQ/RVQ vs PCM)", "VQ lợi ≈ 27 dB; tầng RVQ < 6 dB", "Xong"],
     ["4", "Mô hình + số đo sai số RVQ qua decoder", "7/8 dự đoán khớp; decoder khuếch đại ≈ 6 dB", "Xong"],
     ["5", "Huấn luyện đầu–cuối codec thu nhỏ, quan sát từng iteration", "12,2 dB ở 16 kbps; sổ mã sụp đổ → hồi sinh", "Xong"],
-    ["6", "Codec tích chập kiểu EnCodec trên GPU + chẩn đoán", "SQNR latent 35–53 dB; tách lỗi RVQ / lỗi mạng", "Xong; đang sửa loss"],
+    ["6", "Codec tích chập kiểu EnCodec trên GPU + chẩn đoán + sửa", "Tìm ra lỗi do mel; 2 giai đoạn: SNR tăng theo kbps", "Xong"],
     ["7", "Tiêu chí chọn K, D, n_q có số đo minh chứng", "Bảng căn cứ + SQNR theo số bit", "Xong"],
 ], [0.5, 5.4, 4.2, 2.0], size=13, h_row=0.56)
 takeaway(s, "Mục tiêu: cài đặt đúng + giải thích được, không nhằm vượt SoundStream/EnCodec", y=5.75)
 
-s = content("Kế hoạch đến 09/12",
-            "Kế hoạch: tuần này cài encoder, decoder và lớp RVQ huấn luyện được, chạy autoencoder không lượng tử để lấy mốc trần chất lượng. "
-            "Sau đó huấn luyện trên máy chủ GPU RTX 4060, đánh giá và làm ablation, nếu còn thời gian thì thử GAN.")
+s = content("Tiến độ và việc còn lại đến 09/12",
+            "Tiến độ: lý thuyết, RVQ cổ điển và codec thu nhỏ đã xong từ 02/12. Codec tích chập đã tìm ra lỗi huấn luyện và sửa bằng huấn luyện hai giai đoạn; "
+            "bản C32 train sâu hơn trên đủ dữ liệu train-clean-100 chạy xong trong ngày 04/12. B và C đã nộp phần chẩn đoán độc lập, baseline và ablation. "
+            "Việc còn lại là thử GAN nếu còn thời gian và hoàn thiện báo cáo.")
 table(s, 0.6, 1.05, 12.0, [
     ["Thời gian", "Công việc", "Phụ trách", "Trạng thái"],
     ["02/12", "Lý thuyết + RVQ cổ điển + phân tích SQNR", "A", "Xong"],
     ["02/12", "Huấn luyện đầu–cuối codec thu nhỏ, log từng bước", "A", "Xong"],
-    ["03/12", "Codec tích chập: 3 cỡ đã huấn luyện + đánh giá; thử λ_t = 10", "B, A", "Xong / đang chạy"],
-    ["03–06/12", "Bộ đánh giá ViSQOL/entropy, baseline, ablation", "C", "Đang làm"],
-    ["06–07/12", "Đánh giá codec đầy đủ, so sánh baseline", "B, C", "Kế hoạch"],
+    ["03/12", "Codec tích chập 3 cỡ; chẩn đoán (máy chủ + kiểm chứng độc lập)", "A, B", "Xong"],
+    ["04/12", "Sửa huấn luyện (2 giai đoạn), C32 đủ dữ liệu, demo", "A", "Xong"],
+    ["03–04/12", "Bộ đánh giá ViSQOL, baseline, ablation", "C", "Xong"],
     ["07–08/12", "Thử GAN (tùy chọn), hoàn thiện báo cáo & slide", "A, B, C", "Kế hoạch"],
     ["09/12", "Nộp báo cáo cuối", "", ""],
 ], [1.7, 6.6, 1.7, 2.0], size=15, h_row=0.55)

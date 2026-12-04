@@ -65,7 +65,11 @@ def main():
     p.add_argument("--no_rvq", action="store_true", help="bỏ RVQ: chỉ autoencoder (chẩn đoán)")
     p.add_argument("--cmt_mean", action="store_true", help="commitment lấy trung bình theo tầng như encodec, thay vì tổng")
     p.add_argument("--workers", type=int, default=4)  # Windows spawn: giữ nhỏ
+    p.add_argument("--seed", type=int, help="cố định khởi tạo và thứ tự lấy mẫu cho các lần chạy đối chứng")
     a = p.parse_args()
+    if a.seed is not None:
+        random.seed(a.seed)
+        torch.manual_seed(a.seed)
     os.makedirs(a.out, exist_ok=True)
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     m = EncodecSpeech(C=a.C, n_q=a.n_q).to(dev)
@@ -97,7 +101,7 @@ def main():
             loss = a.lt * lt + a.lf * lf + commit  # mặc định như encodec (λt=0.1, λf=1, λw=1)
             opt.zero_grad(); loss.backward(); opt.step()
             step += 1
-            if step % 200 == 0:
+            if step == 1 or step % 200 == 0 or step == a.steps:
                 print(f"{step} nq={nq} loss={loss.item():.3f} l1={lt.item():.4f} mel={lf.item():.3f} "
                       f"commit={commit.item():.4f} {time.time()-t0:.0f}s", flush=True)
             if step % 5000 == 0 or step == a.steps:
