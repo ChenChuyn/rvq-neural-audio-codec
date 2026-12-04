@@ -40,6 +40,8 @@ style = containers.Map( ...
     {{'-o', [0 0.447 0.741]}, {'p', [0.494 0.184 0.556]}, {'-s', [0.466 0.674 0.188]}, ...
      {'-d', [0.929 0.694 0.125]}, {'-^', [0.85 0.325 0.098]}, {'-v', [0.784 0.063 0.18]}, ...
      {'-x', [0.4 0.4 0.4]}});
+style('Codec tích chập C16_v3a') = {'-o', [0.85 0.1 0.45]};   % codec tích chập sau khi sửa huấn luyện (v3)
+style('Codec tích chập C16_v4') = {'-s', [0.55 0.0 0.55]};   % v3a train tiếp tới 30k bước
 plotMetric(S, methods, style, 'mean_visqol', 'ViSQOL MOS-LQO (chế độ thoại)', [1 5], figDir, 'eval_visqol_kbps');
 plotMetric(S, methods, style, 'mean_snr', 'SNR (dB)', [], figDir, 'eval_snr_kbps');
 
@@ -78,7 +80,7 @@ xticks(ax, [0.5 1 2 4 8 16 32 64 128 256]);
 xlim(ax, [0.4 300]);
 if ~isempty(ylims), ylim(ax, ylims); end
 xlabel(ax, 'Bitrate (kbps, thang log)'); ylabel(ax, ylab);
-legend(ax, Location='eastoutside'); grid(ax, 'on'); box(ax, 'on');
+legend(ax, Location='eastoutside', Interpreter='none'); grid(ax, 'on'); box(ax, 'on');
 title(ax, 'Trung bình trên các câu LibriSpeech test-clean');
 save2(f, figDir, name);
 end

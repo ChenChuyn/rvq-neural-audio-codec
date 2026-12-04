@@ -301,7 +301,61 @@ Nguyên nhân chính nằm ở hàm mất mát chứ không ở RVQ. $\mathcal{L
 So với dự đoán của \cref{sec:rvq-classic}, phần RVQ khớp định tính: độ lợi mỗi tầng giảm dần và tầng đầu đã cho SQNR latent hơn 20\,dB. Điểm mới là thứ tự quan trọng đảo ngược: ở codec thu nhỏ, lỗi lượng tử và lỗi autoencoder cùng cỡ, còn ở đây lỗi autoencoder lấn át hoàn toàn, nên mọi cải tiến phía RVQ (thêm tầng, sổ mã lớn hơn) đều không có tác dụng cho tới khi encoder--decoder học được dạng sóng.
 
 \subsection{Thử nghiệm tăng trọng số miền thời gian}\label{sec:codec-lt10}
-% TODO(A): điền kết quả C16 với lambda_t = 10 (runs/C16_lt10, results_lt10/snqr.csv) khi máy chủ chạy xong
+
+Cách sửa trực tiếp nhất là tăng $\lambda_t$ từ 0,1 lên 10 (C16, huấn luyện từ đầu). Kết quả còn tệ hơn: mô hình sụp về im lặng, SNR $\approx 0$\,dB và SI-SNR $\approx -55$\,dB ở mọi $n_q$ (\texttt{results/snqr\_lt10.csv}). Đầu ra bằng 0 là cực tiểu cục bộ dễ đạt của $\mathcal{L}_{\mathrm{time}}$ khi encoder và sổ mã còn ngẫu nhiên.
+
+\subsection{Chẩn đoán từng thành phần}\label{sec:codec-diag}
+
+Để tách lỗi của RVQ khỏi lỗi của encoder--decoder, nhóm huấn luyện C16 trong 3\,000 bước \emph{không có RVQ} với nhiều hàm mất mát khác nhau (\cref{tab:codec-diag}). Độ trễ và SNR sau bù được đo bằng \texttt{delay\_check.py}: tìm đỉnh tương quan chéo, dịch và khớp hệ số khuếch đại cho từng câu.
+
+\begin{table}[h]
+\centering
+\caption{Chẩn đoán autoencoder C16 không RVQ, 3\,000 bước trên \texttt{train-clean-100}, đo trên \texttt{test-clean}; SNR tính bằng dB (\texttt{results/codec\_fix\_diag.csv}).}\label{tab:codec-diag}
+\small
+\begin{tabular}{@{}lllrrrr@{}}
+\toprule
+Lần chạy & Loss & lr & Trễ (mẫu) & Tương quan & SNR thô & SNR sau bù \\
+\midrule
+E1 & L1 + mel ($\lambda_t = \lambda_f = 1$) & $3\cdot10^{-4}$ & 16 & $-0{,}03$ & $-2{,}44$ & 0,10 \\
+F1 & chỉ L1 & $3\cdot10^{-4}$ & 0 & 0,82 & 5,92 & 5,98 \\
+F2 & chỉ L1 & $10^{-4}$ & 0 & 0,75 & 4,47 & 4,47 \\
+F3 & L1 + 0,1\,mel & $3\cdot10^{-4}$ & 0 & 0,47 & 2,61 & 2,96 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Khi có $\mathcal{L}_{\mathrm{mel}}$ với trọng số ngang L1 (E1), đầu ra không tương quan với dạng sóng gốc kể cả sau khi bù trễ và dấu; bỏ mel (F1) thì tương quan lên 0,82 và SNR 5,9\,dB ngay sau 3\,000 bước. Thêm lại mel dù chỉ 0,1 (F3) đã kéo SNR xuống một nửa. Thành viên B lặp lại thí nghiệm này độc lập trên \texttt{dev-clean}, CPU, 300 bước, seed cố định (\texttt{results/diag\_local.csv}): cùng thứ tự lấy mẫu, cấu hình L1 + mel cho SNR thô $-0{,}54$\,dB (0,00\,dB sau bù), chỉ L1 cho 0,61\,dB (0,68\,dB sau bù). Xu hướng trùng với máy chủ dù quy mô nhỏ hơn mười lần. Lời giải thích nằm ở chính định nghĩa: $\mathcal{L}_{\mathrm{mel}}$ chỉ dùng $|\mathrm{STFT}|^2$, nên ví dụ $\hat{x} = -x$ cho mel loss bằng 0 trong khi sai số dạng sóng là $2|x[t]|$; không có discriminator, gradient của mel đẩy mô hình về một tín hiệu đúng phổ nhưng pha tùy ý.
+
+\subsection{Huấn luyện hai giai đoạn}\label{sec:codec-v3}
+
+Từ chẩn đoán trên, nhóm huấn luyện C16 theo hai giai đoạn (\texttt{src/codec/run\_v3.bat}): (1) học autoencoder chỉ với L1, không RVQ, 3\,000 bước (chính là F1); (2) bật RVQ với quantizer dropout, commitment lấy trung bình theo tầng như EnCodec, $\lambda_t = 1$, $\lambda_f = 0$, thêm 6\,000 bước. Lần huấn luyện từ đầu với RVQ và chỉ L1 trước đó sụp về im lặng giống \cref{sec:codec-lt10}; khởi động từ autoencoder đã học tránh được cực tiểu này. \Cref{tab:codec-v3} so sánh với C16 cũ trên cùng 200 câu.
+
+\begin{table}[h]
+\centering
+\caption{C16 huấn luyện hai giai đoạn (C16\_v3a, 9\,000 bước) trên 200 câu \texttt{test-clean} (\texttt{results/snqr\_v3.csv}); ViSQOL trung bình 3 câu (\texttt{results/eval\_codec\_mean.csv}).}\label{tab:codec-v3}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+& $n_q$ & 0 & 1 & 2 & 4 & 8 & 16 \\
+& kbps & -- & 0,5 & 1 & 2 & 4 & 8 \\
+\midrule
+\multirow{5}{*}{C16\_v3a} & SNR (dB) & 6,81 & 2,26 & 3,58 & 4,98 & 6,09 & 6,66 \\
+ & SI-SNR (dB) & 5,17 & $-2{,}07$ & 0,56 & 2,76 & 4,24 & 4,96 \\
+ & SQNR latent (dB) & -- & 3,8 & 6,0 & 8,9 & 12,7 & 17,2 \\
+ & $H_{n_q}$ (bit) & -- & 8,21 & 9,04 & 9,20 & 9,42 & 9,41 \\
+ & ViSQOL & 2,07 & 1,47 & 1,68 & 1,84 & 1,98 & 2,05 \\
+\midrule
+C16 cũ & SNR (dB) & $-2{,}44$ & $-2{,}19$ & $-2{,}19$ & $-2{,}37$ & $-2{,}41$ & $-2{,}39$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ba thay đổi định tính so với \cref{tab:codec-results}:
+\begin{itemize}
+  \item \textbf{Encoder--decoder đã học được dạng sóng:} SI-SNR ở $n_q=0$ từ khoảng $-30$\,dB lên $+5{,}2$\,dB, và SNR \emph{tăng đều theo} $n_q$, đúng dạng ``thêm tầng, thêm chất lượng'' mà codec cũ không có.
+  \item \textbf{SQNR latent thấp hơn nhiều} (3,8--17,2\,dB so với 35--53\,dB): latent giờ mang thông tin thật nên khó lượng tử hơn, còn latent của mô hình cũ gần như suy biến. Ở 16 tầng SNR đầu ra 6,66\,dB đã sát trần autoencoder 6,81\,dB, khớp \cref{eq:snr-combine-full}.
+  \item \textbf{Sổ mã được dùng gần hết:} entropy 8,2--9,4 bit trên 10 bit, so với 3,0 bit của C16 cũ, nên bitrate hiệu dụng gần bitrate danh định.
+\end{itemize}
+Giới hạn còn lại là trần autoencoder chỉ 6,8\,dB và ViSQOL 2,05 ở 8\,kbps: đầu ra vẫn rõ nhiễu, chưa đạt chất lượng của EnCodec. Huấn luyện tiếp tới 30\,000 bước (C16\_v4, \texttt{src/codec/run\_v4.bat}) chỉ cải thiện ít: ViSQOL ở 0,5 / 2 / 8\,kbps lên 1,63 / 1,97 / 2,08 (\texttt{results/eval\_codec\_mean.csv}), tức đã gần bão hòa với $C = 16$; bước tiếp theo là $C = 32$ cùng công thức. Trang demo \texttt{results/demo/demo\_v3a.html} (\texttt{src/codec/demo\_page.py}) cho nghe âm gốc, chuỗi chỉ số RVQ đã truyền và âm giải mã ở 0,5--8\,kbps.
 \section{Giao thức đánh giá chung}\label{sec:eval-protocol}
 
 Phần này đặt ra một giao thức đo chung cho mọi phương pháp trong đề tài: codec neural (\cref{sec:codec-design}), RVQ cổ điển trên dạng sóng (\cref{sec:rvq-classic}) và các codec kinh điển. Mọi con số đều do cùng một hàm đo sinh ra, trên cùng tập kiểm thử, để các so sánh là công bằng.
@@ -361,10 +415,69 @@ Ngưỡng mã chết & 0; \textbf{0,05}; 0,5 & Ảnh hưởng tới perplexity v
 
 % ---------------- Phần của thành viên C ----------------
 \section{Kết quả so sánh}\label{sec:eval-results}
-% TODO(C): đồ thị ViSQOL và SNR theo bitrate (thang log) cho mọi phương pháp ở Bảng 5.1 (results/eval_baselines.csv); bảng số
+
+Hàm đo chung \texttt{src/eval/evaluate\_codec.m} (SNR, segSNR, ViSQOL, căn trễ bằng tương quan chéo trong $\pm 50$\,ms) được kiểm thử trên các trường hợp biết trước đáp án (\texttt{test\_evaluate.m}, 6/6 đạt): tín hiệu giống hệt cho SNR $=\infty$, nhiễu trắng 0--30\,dB đo đúng trong $\pm 0{,}1$\,dB, trễ $+37$ và $-25$ mẫu được bù chính xác. Các codec kinh điển được đo trên 10 câu \texttt{test-clean} của 8 người nói, trong đó có 3 câu dùng cho codec tích chập; sổ mã của RVQ dạng sóng học trên người nói của \texttt{dev-clean} (\texttt{src/eval/eval\_baselines.m}). G.722 và codec MLP thu nhỏ ở \cref{tab:eval-baselines} không được đo lại trong phần này. \Cref{fig:eval-visqol} và \cref{tab:eval-results} tổng hợp.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/eval/eval_visqol_kbps.pdf}
+\caption{ViSQOL theo bitrate (thang log) cho mọi phương pháp; codec kinh điển trung bình 10 câu, codec tích chập 3 câu (\texttt{results/eval\_summary.csv}).}\label{fig:eval-visqol}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\caption{Một số điểm hoạt động, trung bình trên các câu \texttt{test-clean}. Nguồn: \texttt{eval\_baselines\_mean.csv} và \texttt{eval\_codec\_mean.csv} trong \texttt{results/}.}\label{tab:eval-results}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Phương pháp & kbps & SNR (dB) & segSNR (dB) & ViSQOL \\
+\midrule
+Codec tích chập C16\_v3a, $n_q = 4$ & 2 & 5,66 & 3,72 & 1,84 \\
+Codec tích chập C16\_v3a, $n_q = 16$ & 8 & 8,31 & 6,77 & 2,05 \\
+RVQ dạng sóng, $n_q = 1$ & 16 & 11,1 & 8,0 & 3,09 \\
+ADPCM 2 bit & 32 & 14,6 & 17,6 & 4,19 \\
+RVQ dạng sóng, $n_q = 3$ & 48 & 19,7 & 16,4 & 4,09 \\
+PCM 4 bit & 64 & 7,4 & 2,9 & 2,32 \\
+PCM 8 bit & 128 & 28,8 & 18,7 & 4,31 \\
+$\mu$-law 8 bit & 128 & 37,7 & 33,0 & 4,88 \\
+RVQ dạng sóng, $n_q = 8$ & 128 & 34,8 & 28,4 & 4,86 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Kết quả ablation}\label{sec:eval-ablation-results}
-% TODO(C): results/ablation.csv; một hình cho mỗi tham số: SNR theo n_q và perplexity
+
+Ablation chạy hai tham số của \cref{tab:eval-ablation}: $D$ và ngưỡng hồi sinh mã chết, 3 epoch mỗi lần (\texttt{src/eval/ablation\_train.m}, chép từ \texttt{exp\_train\_steps.m}); $\beta$ và $p$ chưa chạy. \Cref{fig:eval-ablation} và \cref{tab:ablation-results} cho kết quả.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/eval/ablation.pdf}
+\caption{SNR test theo số tầng $n_q$ của codec MLP thu nhỏ khi đổi $D$ (trái) và ngưỡng hồi sinh mã chết (phải) (\texttt{results/ablation.csv}).}\label{fig:eval-ablation}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\caption{Ablation codec thu nhỏ, giá trị gốc in đậm. Nguồn: \texttt{ablation.csv} và \texttt{ablation\_runs.csv} trong \texttt{results/}.}\label{tab:ablation-results}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Tham số & Giá trị & SNR $n_q{=}1$ & SNR $n_q{=}8$ & Trần AE & Perplexity tầng 1 & Số mã hồi sinh \\
+\midrule
+$D$ & 8 & 3,62 & 7,74 & 8,32 & 108,9 & 144 \\
+$D$ & \textbf{16} & 3,65 & 11,05 & 13,75 & 106,8 & 178 \\
+$D$ & 32 & 3,65 & 11,23 & 14,61 & 114,5 & 272 \\
+Ngưỡng & 0 & 3,36 & 11,11 & 13,73 & 28,1 & 0 \\
+Ngưỡng & \textbf{0,05} & 3,65 & 11,05 & 13,75 & 106,8 & 178 \\
+Ngưỡng & 0,5 & 3,68 & 10,53 & 13,69 & 113,0 & 898 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Thảo luận}
-% TODO(C): bitrate cần để đạt cùng ViSQOL; tham số nào quan trọng nhất; chọn cấu hình cuối
+
+\begin{enumerate}
+  \item \textbf{Bitrate cần để đạt cùng chất lượng.} Để ViSQOL $\ge 4$, RVQ dạng sóng cần 48\,kbps, ADPCM 32\,kbps, PCM 128\,kbps (\texttt{results/eval\_kbps\_for\_visqol.csv}). Lượng tử vector khai thác tương quan giữa các mẫu nên tiết kiệm gần 3 lần so với PCM, nhưng ADPCM có dự đoán còn tốt hơn RVQ không dự đoán ở 32--48\,kbps.
+  \item \textbf{SNR và ViSQOL không đồng nhất.} Ở 128\,kbps $\mu$-law có SNR cao hơn RVQ 8 tầng 2,9\,dB nhưng ViSQOL gần bằng (4,88 và 4,86); PCM 8 bit có SNR 28,8\,dB mà ViSQOL chỉ 4,31 vì nhiễu đều làm hỏng đoạn nhỏ tiếng (segSNR 18,7\,dB). Vì vậy giao thức đo cả ba chỉ số.
+  \item \textbf{Codec tích chập.} Sau khi sửa huấn luyện (\cref{sec:codec-v3}), C16\_v3a đã cải thiện đều theo bitrate và vượt mọi mô hình cũ về ViSQOL từ 4\,kbps (ở 2\,kbps ngang C64), nhưng ở 8\,kbps ViSQOL 2,05 vẫn thấp hơn RVQ dạng sóng 16\,kbps (3,09). Lợi thế bitrate của codec neural chỉ xuất hiện khi trần autoencoder đủ cao; đó là giới hạn hiện tại của đề tài.
+  \item \textbf{Tham số quan trọng nhất là $D$.} $D = 8$ kéo trần autoencoder từ 13,8 xuống 8,3\,dB nên SNR 8 tầng mất 3,3\,dB; tăng lên $D = 32$ chỉ thêm 0,2\,dB. Ở 1 tầng SNR gần như không đổi theo $D$ vì lỗi lượng tử chiếm ưu thế.
+  \item \textbf{Ngưỡng mã chết đổi mức dùng sổ mã hơn là SNR.} Tắt hồi sinh làm perplexity tầng 1 tụt từ 106,8 xuống 28,1 (sổ mã sụp) nhưng SNR 8 tầng giữ 11,1\,dB vì các tầng sau bù lại; ngưỡng 0,5 reset 898 lần và mất 0,5\,dB. Ngưỡng quá cao so với số lần chọn mỗi từ mã trong một lô là có hại.
+\end{enumerate}
+Cấu hình cuối giữ $D = 16$, ngưỡng 0,05 cho codec thu nhỏ; với codec tích chập, cấu hình chọn là huấn luyện hai giai đoạn với L1 của \cref{sec:codec-v3}.

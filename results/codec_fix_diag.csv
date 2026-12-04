@@ -1,0 +1,5 @@
+run,loss_cfg,lr,steps,lag_median,corr_mean,snr_raw,snr_aligned,l1_final,mel_final
+E1_norvq,lt1_lf1,3e-4,3000,16,-0.026,-2.44,0.10,0.0920,1.522
+F1_l1,lt1_lf0,3e-4,3000,0,0.820,5.92,5.98,0.0203,0.238
+F2_l1_lr1e4,lt1_lf0,1e-4,3000,0,0.748,4.47,4.47,0.0263,0.713
+F3_mel01,lt1_lf0.1,3e-4,3000,0,0.472,2.61,2.96,0.0349,0.625

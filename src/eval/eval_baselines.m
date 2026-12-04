@@ -84,9 +84,11 @@ writetable(G, fullfile(resultsDir, 'eval_baselines_mean.csv'));
 disp(G(:, ["method" "kbps" "mean_snr" "mean_segsnr" "mean_visqol"]));
 
 %% Codec tích chập: đo lại wav có sẵn bằng cùng hàm (có căn trễ). Bitrate = 50 vector/s x 10 bit x n_q.
+% Mỗi thư mục con của codec_wav là một mô hình (C16, C32, C64, C16_v3a, ...).
 rows = {};
-for C = [16 32 64]
-    d = fullfile(resultsDir, 'codec_wav', sprintf('C%d', C));
+W = dir(fullfile(resultsDir, 'codec_wav', 'C*'));
+for name = string({W([W.isdir]).name})
+    d = fullfile(resultsDir, 'codec_wav', name);
     for u = 0:2
         ref = audioread(fullfile(d, sprintf('utt%d_ref.wav', u)));
         for nq = [0 1 2 4 8 16]
@@ -94,7 +96,7 @@ for C = [16 32 64]
             m = evaluate_codec(ref, deg, fs);
             kbps = 0.5 * nq;
             if nq == 0, kbps = NaN; end   % n_q = 0: không lượng tử (trần của encoder-decoder)
-            rows(end+1, :) = {sprintf('C%d', C), nq, kbps, char(shortNames(u + 1)), ...
+            rows(end+1, :) = {char(name), nq, kbps, char(shortNames(u + 1)), ...
                 m.snr, m.segsnr, m.visqol, m.delay}; %#ok<SAGROW>
         end
     end
