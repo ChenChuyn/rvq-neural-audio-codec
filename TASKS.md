@@ -9,7 +9,7 @@ Hạn nộp: **09/12/2026**. Điều phối và tích hợp: **Thành viên A** 
 |---|---|---|---|
 | A | | ChenChuyn | Báo cáo/slide, chạy máy chủ GPU, tích hợp báo cáo của B, C, review |
 | B | | TranThanhDat300505 | **Chẩn đoán codec tích chập ở quy mô nhỏ** (Python, máy cá nhân) |
-| C | | | **Đánh giá, baseline, ablation** (MATLAB, máy cá nhân) |
+| C | | cuogrec | **Đánh giá, baseline, ablation** (MATLAB, máy cá nhân) |
 
 ## Trạng thái hiện tại (03/12)
 
