@@ -1,0 +1,75 @@
+# Slide phần A: tìm nguyên nhân codec tích chập không học dạng sóng, cách sửa (huấn luyện hai giai đoạn) và demo.
+# Tên tệp "bc_" để được exec() sau b_codec.py (giải thích mel) và trước c_eval.py (so sánh), theo thứ tự sorted().
+# Số liệu: results/codec_fix_diag.csv, snqr_lt10.csv, snqr.csv (mô hình cũ), snqr_v4.csv (C16_v4, C32_v4), snqr_v5.csv nếu có.
+
+
+def _snqr(name):
+    p = ROOT / "results" / name
+    if not p.exists():
+        return {}
+    with p.open(encoding="utf-8") as f:
+        return {(int(r["C"]), int(r["n_q"])): r for r in csv.DictReader(f)}
+
+
+with (ROOT / "results" / "codec_fix_diag.csv").open(encoding="utf-8") as f:
+    _FX = {r["run"]: r for r in csv.DictReader(f)}
+_LT10, _V4, _V5 = _snqr("snqr_lt10.csv"), _snqr("snqr_v4.csv"), _snqr("snqr_v5.csv")
+_c = lambda v: f"{float(v) + 0.0:.2f}".replace("-0.00", "0.00").replace(".", ",").replace("-", "−")
+
+# --- Slide 1: bỏ từng thành phần ---
+s = content("Tìm nguyên nhân: bỏ từng thành phần của hàm mất mát",
+            "Để tách lỗi của RVQ khỏi lỗi của mạng, A huấn luyện C16 3 nghìn bước không có RVQ, mỗi lần đổi hàm mất mát. "
+            "Có mel với trọng số ngang L1 thì đầu ra không tương quan với dạng sóng gốc, kể cả sau khi bù trễ. Bỏ mel thì tương quan lên 0,82 và SNR khoảng 6 dB chỉ sau 3 nghìn bước. "
+            "Thêm lại mel dù chỉ 0,1 đã kéo SNR xuống một nửa. Còn tăng lambda t lên 10 khi train từ đầu có RVQ thì mô hình sụp về im lặng: SNR bằng 0, SI-SNR trừ 55 dB. "
+            "Kết quả này khớp với kiểm chứng độc lập của B ở slide trước.")
+rows = [["Lần chạy", "Hàm mất mát", "Tương quan", "SNR thô (dB)", "SNR sau bù (dB)"]]
+for run, loss in [("E1_norvq", "L1 + mel (λ_t = λ_f = 1)"), ("F1_l1", "Chỉ L1"),
+                  ("F2_l1_lr1e4", "Chỉ L1, lr = 10⁻⁴"), ("F3_mel01", "L1 + 0,1 · mel")]:
+    r = _FX[run]
+    rows.append([run.split("_")[0], loss, _c(r["corr_mean"]), _c(r["snr_raw"]), _c(r["snr_aligned"])])
+table(s, 0.6, 1.05, 12.1, rows, [1.6, 4.1, 2.0, 2.2, 2.2], size=16, h_row=0.55)
+text(s, 0.6, 4.0, 12.1, 1.3, [
+    "C16 không RVQ, 3 000 bước trên train-clean-100, đo trên test-clean",
+    f"λ_t = 10, train từ đầu có RVQ: SNR {_c(_LT10[(16, 8)]['snr'])} dB, SI-SNR {_c(_LT10[(16, 8)]['sisnr'])} dB → sụp về im lặng"],
+     size=16, bullet=True)
+takeaway(s, "Thủ phạm là số hạng mel (bất biến với pha); chỉ L1 thì mạng học được dạng sóng")
+source(s, "results/codec_fix_diag.csv, results/snqr_lt10.csv")
+
+# --- Slide 2: huấn luyện hai giai đoạn ---
+s = content("Sửa: huấn luyện hai giai đoạn – SNR tăng đều theo bitrate",
+            "Cách sửa: giai đoạn 1 học autoencoder chỉ với L1, không RVQ, 3 nghìn bước. Giai đoạn 2 bật RVQ với quantizer dropout, commitment lấy trung bình theo tầng như EnCodec, vẫn chỉ L1. "
+            "Khởi động từ autoencoder đã học tránh được cực tiểu im lặng. Kết quả: SI-SNR từ khoảng trừ 30 dB lên dương, và lần đầu tiên SNR tăng đều khi thêm tầng RVQ, "
+            "đúng dạng thêm bit thì thêm chất lượng. Sổ mã được dùng gần hết, 8 đến 9 rưỡi bit trên 10 bit mỗi tầng.")
+NQ = [0, 1, 2, 4, 8, 16]
+rows = [["Mô hình (SNR, dB)", "n_q = 0"] + [f"{0.5 * q:g} kbps".replace(".", ",") for q in NQ[1:]]]
+rows.append(["C16 cũ (mel, 10k bước)"] + [_c(SN[(16, q)]["snr"]) for q in NQ])
+rows.append(["C16_v4 (2 giai đoạn, 30k)"] + [_c(_V4[(16, q)]["snr"]) for q in NQ])
+rows.append(["C32_v4 (2 giai đoạn, 20k)"] + [_c(_V4[(32, q)]["snr"]) for q in NQ])
+if _V5:  # C32_v5: thêm dữ liệu + train sâu hơn (run_v5.bat)
+    rows.append(["C32_v5 (đủ dữ liệu, sâu hơn)"] + [_c(_V5[(32, q)]["snr"]) for q in NQ])
+table(s, 0.5, 1.05, 12.3, rows, [3.6, 1.45, 1.45, 1.45, 1.45, 1.45, 1.45], size=15, h_row=0.55)
+best = _V5 or _V4
+text(s, 0.6, 1.25 + 0.55 * len(rows), 12.1, 1.2, [
+    f"SI-SNR ở 8 kbps: C16 cũ {_c(SN[(16, 16)]['sisnr'])} dB → C32 {_c(best[(32, 16)]['sisnr'])} dB",
+    f"Entropy chỉ số mỗi tầng (C32): {_c(best[(32, 1)]['entropy_bits'])}–{_c(max(float(best[(32, q)]['entropy_bits']) for q in range(1, 17)))} bit / 10 bit"],
+     size=16, bullet=True)
+takeaway(s, "Encoder–decoder đã học được dạng sóng; RVQ giờ quyết định chất lượng theo bitrate")
+source(s, "results/snqr.csv, results/snqr_v4.csv" + (", results/snqr_v5.csv" if _V5 else "") + "; trần autoencoder = cột n_q = 0")
+
+# --- Slide 3: demo ---
+s = content("Demo: âm gốc → chỉ số RVQ → âm giải mã",
+            "Trang demo mở bằng trình duyệt, nghe trực tiếp khi thuyết trình. Phía phát: encoder biến 1 giây âm thanh thành 50 vector, "
+            "mỗi tầng RVQ chọn từ mã gần nhất với phần dư và chỉ gửi chỉ số 10 bit. Phía thu chỉ cần tra sổ mã, cộng dồn các từ mã và chạy decoder. "
+            "Trang demo hiển thị bảng chỉ số từng tầng ở dạng thập phân và nhị phân, chuỗi bit truyền đi ở 2 kbps, và âm giải mã ở 0,5 đến 8 kbps để so với âm gốc 256 kbps.")
+table(s, 0.6, 1.05, 7.2, [
+    ["n_q", "kbps", "Bit cho 4 s", "Nén so với PCM"],
+    *[[str(q), f"{0.5 * q:g}".replace(".", ","), f"{50 * 10 * q * 4:,}".replace(",", "."), f"{256 / (0.5 * q):g}×".replace(".", ",")]
+      for q in [1, 2, 4, 8, 16]],
+    ["PCM", "256", "1.024.000", "1×"]], [1.2, 1.4, 2.3, 2.3], size=16, h_row=0.55)
+text(s, 8.1, 1.05, 4.8, 3.6, [
+    "Phát: x → encoder → 50 vector/s",
+    "Mỗi tầng: chỉ số 10 bit (K = 1024)",
+    "Thu: tra sổ mã, cộng n_q từ mã → decoder",
+    "Tệp: results/demo/demo_v*.html",
+    "Tạo lại: src/codec/demo_page.py"], size=16, bullet=True)
+takeaway(s, "Bitrate = 50 khung/s × 10 bit × n_q; một mô hình phục vụ mọi bitrate nhờ quantizer dropout")
