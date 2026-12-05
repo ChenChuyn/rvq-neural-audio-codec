@@ -10,7 +10,7 @@
 \usepackage{amsmath,mathtools}
 \usepackage[varg]{newtxmath} % font toán khớp Times, co giãn mọi cỡ chữ
 \usepackage{bm}
-\usepackage{graphicx,booktabs,multirow,array,caption,subcaption}
+\usepackage{graphicx,booktabs,multirow,array,caption,subcaption,longtable}
 \usepackage[ruled,vlined,linesnumbered]{algorithm2e}
 \usepackage{xcolor}
 \definecolor{hustred}{HTML}{C8102E}
@@ -37,6 +37,9 @@
 \setkomafont{disposition}{\rmfamily\bfseries}
 \renewcommand*{\chapterformat}{\MakeUppercase{\chaptername}~\thechapter.\enskip}
 \RedeclareSectionCommand[beforeskip=0pt,afterskip=18pt]{chapter}
+% Đường dẫn tệp trong \texttt dài, không có chỗ ngắt: cho ngắt sau dấu _ và nới giãn dòng khi cần
+\renewcommand{\_}{\textunderscore\allowbreak}
+\setlength{\emergencystretch}{2.5em}
 
 \begin{document}
 % ---------------- Trang bìa ----------------
@@ -49,13 +52,13 @@
 {\large\bfseries TRƯỜNG ĐIỆN -- ĐIỆN TỬ}\\[1.2cm]
 \includegraphics[height=3.6cm]{figures/hust_logo_mark.png}\\[1.2cm]
 {\Large\bfseries BÁO CÁO BÀI TẬP LỚN}\\[4pt]
-{\large Học phần: Hệ thống viễn thông}\\[1.2cm]
+{\large Học phần: Hệ thống viễn thông \quad Mã lớp: 173865}\\[1.2cm]
 {\Large\bfseries\color{hustred} MÃ HÓA ÂM THANH BẰNG MẠNG NEURAL\\[6pt] SỬ DỤNG LƯỢNG TỬ HÓA VECTOR DƯ (RVQ)}\\[1.5cm]
-\begin{tabular}{ll}
-Giảng viên hướng dẫn: & PGS. TS. Phạm Thành Chuyên\\[4pt]
-Sinh viên thực hiện: & Nguyễn Hồng Phúc\\
- & Nguyễn Phú Cường\\
- & Trần Thành Đạt\\
+\begin{tabular}{lll}
+Giảng viên hướng dẫn: & \multicolumn{2}{l}{PGS. TS. Phạm Thành Chuyên}\\[4pt]
+Sinh viên thực hiện: & Nguyễn Hồng Phúc & 20233581\\
+ & Nguyễn Phú Cường & 20233293\\
+ & Trần Thành Đạt & 20233312\\
 \end{tabular}
 \vfill
 {\large Hà Nội, tháng 12 năm 2026}

@@ -1,4 +1,4 @@
-"""Dựng slide báo cáo tiến độ trên template HUST (python-pptx), kèm ghi chú thuyết trình cho từng slide.
+"""Dựng bộ slide bảo vệ trên template HUST (python-pptx), kèm ghi chú thuyết trình cho từng slide.
 Chạy: python slides/build_slides.py (từ D:\\HTVT).
 Hình: tự vẽ (TikZ/MATLAB) hoặc lấy từ bài báo gốc có ghi nguồn ngay dưới hình."""
 from pathlib import Path
@@ -147,21 +147,21 @@ def eq(s, i, y=1.0, h=1.0):
 s = prs.slides.add_slide(L_TITLE)
 s.shapes.title.text = "MÃ HÓA ÂM THANH BẰNG MẠNG NEURAL\nSỬ DỤNG LƯỢNG TỬ HÓA VECTOR DƯ (RVQ)"
 _runs(s.shapes.title.text_frame, 34, WHITE, True)
-text(s, 1.1, 4.45, 11.1, 2.3, ["Bài tập lớn học phần Hệ thống viễn thông",
+text(s, 1.1, 4.35, 11.1, 2.5, ["Bài tập lớn học phần Hệ thống viễn thông – Mã lớp 173865",
                               "GVHD: PGS. TS. Phạm Thành Chuyên",
-                              "Sinh viên: Nguyễn Hồng Phúc – Nguyễn Phú Cường – Trần Thành Đạt",
-                              "Hà Nội, 12/2026"], size=19, color=WHITE)
-notes(s, "Em chào thầy và các bạn. Nhóm em gồm Nguyễn Hồng Phúc, Nguyễn Phú Cường và Trần Thành Đạt, dưới sự hướng dẫn của thầy Phạm Thành Chuyên, trình bày đề tài mã hóa âm thanh bằng mạng neural dùng lượng tử hóa vector dư, viết tắt RVQ. "
-         "Bài trình bày đi theo thứ tự: kiến trúc hệ thống, encoder và decoder học như thế nào, nguyên lý và cách xây dựng RVQ, kết quả thực nghiệm, và cuối cùng là các đóng góp.")
+                              "Sinh viên: Nguyễn Hồng Phúc (20233581) – Nguyễn Phú Cường (20233293) – Trần Thành Đạt (20233312)",
+                              "Hà Nội, 12/2026"], size=16, color=WHITE)
+notes(s, "Em kính chào thầy cô và các bạn. Nhóm em gồm Nguyễn Hồng Phúc, Nguyễn Phú Cường và Trần Thành Đạt, dưới sự hướng dẫn của thầy Phạm Thành Chuyên, trình bày đề tài mã hóa âm thanh bằng mạng neural dùng lượng tử hóa vector dư, viết tắt RVQ. "
+         "Bài trình bày đi theo thứ tự: kiến trúc hệ thống, encoder và decoder học như thế nào, nguyên lý và cách xây dựng RVQ, kết quả thực nghiệm, và cuối cùng là đóng góp, kết luận và hướng phát triển.")
 
 s = content("Nội dung trình bày",
-            "Bài trình bày gồm sáu phần, đi theo đúng thứ tự xây dựng hệ thống. Trước hết là bài toán và kiến trúc tổng thể. Sau đó là cách encoder và decoder học: sai số tính thế nào, mạng cập nhật thế nào. Tiếp theo mới mở hộp RVQ ở giữa: nguyên lý, cách xây dựng và căn cứ chọn tham số. Cuối cùng là kết quả và đóng góp.")
+            "Bài trình bày gồm sáu phần, đi theo đúng thứ tự xây dựng hệ thống. Trước hết là bài toán và kiến trúc tổng thể. Sau đó là cách encoder và decoder học: sai số tính thế nào, mạng cập nhật thế nào. Tiếp theo mới mở hộp RVQ ở giữa: nguyên lý, cách xây dựng và căn cứ chọn tham số. Cuối cùng là kết quả thực nghiệm, đóng góp và kết luận.")
 items = [("1", "Bài toán", "Nén giọng nói 0,5–8 kbps"),
          ("2", "Kiến trúc hệ thống", "Encoder → RVQ → Decoder, tín hiệu qua từng khối"),
          ("3", "Encoder & decoder học thế nào", "Sai số, lan truyền ngược, Adam – kèm công thức"),
          ("4", "Lượng tử hóa vector dư (RVQ)", "Nguyên lý, xây dựng sổ mã, chọn K, D, n_q"),
          ("5", "Thực nghiệm và kết quả", "RVQ cổ điển, codec thu nhỏ, codec tích chập GPU"),
-         ("6", "Đóng góp và kết luận", "Những gì nhóm đã làm")]
+         ("6", "Đóng góp và kết luận", "Kết quả chính, hạn chế, hướng phát triển")]
 for k, (num, t1, t2) in enumerate(items):
     y = 1.15 + k * 1.0
     circ = s.shapes.add_shape(MSO_SHAPE.OVAL, Inches(1.0), Inches(y), Inches(0.7), Inches(0.7))
@@ -176,9 +176,9 @@ divider(1, "Bài toán", "Vì sao cần codec neural ở bitrate rất thấp?",
 
 s = content("Giọng nói 16 kHz cần 256 kbps – mục tiêu: 0,5–8 kbps",
             "PCM 16 bit ở 16 kHz cần 256 kilobit mỗi giây. Các codec truyền thống như Opus chỉ hoạt động tốt từ khoảng 6 kbps trở lên. "
-            "Codec neural như SoundStream đạt chất lượng tốt ở 3 kbps. Mục tiêu đề tài là dải 0,5 đến 4 kbps, tức nén 64 đến 512 lần. "
+            "Codec neural như SoundStream đạt chất lượng tốt ở 3 kbps. Mục tiêu đề tài là dải 0,5 đến 8 kbps, tức nén 32 đến 512 lần. "
             "Ngoài nén, chỉ số RVQ còn là 'token' cho các mô hình ngôn ngữ âm thanh như AudioLM, VALL-E.")
-bars = [("PCM 16 bit", 256), ("ADPCM G.726", 32), ("Opus (tối thiểu)", 6), ("SoundStream", 3), ("Đề tài: 8 tầng", 4), ("Đề tài: 1 tầng", 0.5)]
+bars = [("PCM 16 bit", 256), ("ADPCM G.726", 32), ("Opus (tối thiểu)", 6), ("SoundStream", 3), ("Đề tài: 16 tầng", 8), ("Đề tài: 1 tầng", 0.5)]
 import math
 for k, (lab, kb) in enumerate(bars):
     y = 1.2 + k * 0.72
@@ -186,9 +186,9 @@ for k, (lab, kb) in enumerate(bars):
     text(s, 0.4, y, 2.9, 0.5, [lab], size=16, align=PP_ALIGN.RIGHT, bold=lab.startswith("Đề tài"))
     b = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(3.45), Inches(y + 0.05), Inches(wbar), Inches(0.45))
     b.fill.solid(); b.fill.fore_color.rgb = RED if lab.startswith("Đề tài") else RGBColor(0xB8, 0xB8, 0xB8); b.line.fill.background()
-    text(s, 3.55 + wbar, y, 1.6, 0.5, [f"{kb:g} kbps"], size=16, bold=True)
+    text(s, 3.55 + wbar, y, 1.6, 0.5, [f"{kb:g} kbps".replace(".", ",")], size=16, bold=True)
 text(s, 3.45, 5.55, 8.0, 0.35, ["thang log"], size=11, color=GRAY)
-takeaway(s, "Nén 64–512 lần so với PCM mà vẫn nghe rõ lời → cần học biểu diễn + lượng tử hóa vector")
+takeaway(s, "Nén 32–512 lần so với PCM mà vẫn nghe rõ lời → cần học biểu diễn + lượng tử hóa vector")
 
 divider(2, "Kiến trúc hệ thống codec", "Encoder → RVQ → Decoder: tín hiệu biến đổi thế nào qua từng khối",
         "Phần 2: toàn cảnh hệ thống trước, rồi đi vào từng khối và codec cụ thể của nhóm.")
@@ -278,19 +278,19 @@ divider(3, "Encoder và decoder học như thế nào", "Sai số được tính
 s = content("Một iteration: xuôi qua mạng, ngược bằng gradient, sổ mã bằng EMA",
             "Toàn cảnh một iteration. Một đoạn thoại 1 giây, 16 nghìn mẫu, đi qua encoder thành latent 128 chiều ở 50 khung mỗi giây. RVQ thay mỗi vector latent bằng tổng n_q từ mã, "
             "decoder dựng lại dạng sóng, rồi tính loss. Có hai cơ chế học chạy song song: trọng số encoder và decoder học bằng gradient với Adam, còn sổ mã học bằng trung bình trượt EMA, không dùng gradient. "
-            "Các slide sau đi lần lượt từng mũi tên.")
+            "Bước 2, lan truyền xuôi, chính là chuỗi mũi tên từ trái sang phải trong hình. Các slide sau đi lần lượt từng bước còn lại.")
 eq(s, 1, h=0.75)
 picture(s, OUTF / "fig_train_loop.png", 1.5, 1.85, 10.3, 4.0)
 takeaway(s, "θ, φ học bằng Adam (gradient) — sổ mã e_{m,k} học bằng EMA (không gradient)")
 
-s = content("Bước 0 – Dữ liệu: đoạn 1 s ngẫu nhiên, chuẩn hóa đỉnh, khuếch đại ngẫu nhiên",
+s = content("Bước 0 – Dữ liệu: đoạn 1 s, chuẩn hóa đỉnh, khuếch đại ngẫu nhiên",
             "Mỗi lô gồm 32 đoạn, mỗi đoạn cắt ở vị trí ngẫu nhiên t0 trong một câu LibriSpeech. Đoạn được chia cho giá trị đỉnh của cả câu rồi nhân hệ số g ngẫu nhiên từ 0,3 đến 0,95. "
             "Mục đích: mô hình gặp đủ mọi mức âm, nên không phụ thuộc người nói to hay nhỏ. Không có cửa sổ hay tiền xử lý nào khác: mạng nhận thẳng dạng sóng.")
 eq(s, 2, h=1.0)
 text(s, 0.6, 2.25, 12.0, 3.6, ["L = 16 000 mẫu = 1 s ở 16 kHz;  lô B = 32 đoạn",
                              "Chia cho max|s| của cả câu → biên độ đỉnh ≤ 1",
                              "g ~ U(0,3; 0,95): mô hình gặp mọi mức âm → không phụ thuộc độ to",
-                             "Dữ liệu: LibriSpeech train-clean-100 (4 483 câu tải được); đánh giá trên test-clean (người nói khác)"],
+                             "Huấn luyện: train-clean-100 (4 483 câu ở các bản đầu, đủ ≈ 28 500 câu ở C32_v5b); đánh giá: test-clean (người nói khác)"],
      size=18, bullet=True)
 takeaway(s, "Mạng học trực tiếp trên dạng sóng – không có đặc trưng thủ công nào")
 
@@ -304,26 +304,27 @@ text(s, 0.6, 2.4, 12.0, 3.5, ["Weight norm: tách độ lớn g_c và hướng v
                              "16 tầng × 1024 từ mã × 128 chiều ≈ 2,1 triệu số (8 MB)"], size=18, bullet=True)
 takeaway(s, "Khởi tạo k-means: iteration 1 đã không có từ mã chết")
 
-s = content("Sai số được đo thế nào: hàm mất mát và chỉ số đánh giá",
-            "Hàm mất mát gồm: L1 trên dạng sóng, STFT đa độ phân giải để giữ đúng phổ, mel để gần với cảm nhận tai người, và commitment. "
-            "GAN là hướng mở rộng. Đánh giá bằng SNR, ViSQOL cho chất lượng cảm nhận, và entropy, perplexity cho tình trạng codebook.")
-text(s, 0.5, 1.05, 12.3, 0.8, ["L = λ_t·L1(x, x̂) + λ_f·MR-STFT + λ_m·Mel + β·commitment"], size=20, bold=True, align=PP_ALIGN.CENTER)
-table(s, 0.8, 2.0, 10.2, [
+s = content("Đánh giá bằng chỉ số độc lập với hàm mất mát: dạng sóng, cảm nhận, sổ mã",
+            "Trước khi đi vào hàm mất mát, nhóm thống nhất cách đánh giá. Hàm mất mát là thứ mạng tối ưu, còn chất lượng được đo bằng các chỉ số độc lập. "
+            "SNR và segSNR đo độ khớp dạng sóng; SI-SNR bỏ qua hệ số khuếch đại nên cho biết đầu ra có tương quan với dạng sóng gốc hay không. ViSQOL ước lượng điểm MOS từ 1 đến 5 cho chất lượng cảm nhận. "
+            "Entropy và perplexity của chỉ số cho biết sổ mã được dùng bao nhiêu. Mọi phương pháp đều đi qua cùng một hàm đo, trên người nói chưa gặp khi huấn luyện.")
+table(s, 0.6, 1.1, 12.1, [
     ["Chỉ số", "Đo cái gì", "Dùng để"],
-    ["SNR, segSNR", "Độ khớp dạng sóng", "So với PCM, baseline"],
-    ["ViSQOL (MOS-LQO)", "Chất lượng cảm nhận (1–5)", "Chọn mô hình, dừng huấn luyện"],
-    ["Entropy chỉ số", "Bit thực sự cần nếu mã hóa entropy", "Bitrate thực tế"],
-    ["Perplexity 2^H", "Số từ mã được dùng hiệu quả", "Phát hiện sụp đổ codebook"],
-], [2.6, 4.0, 3.6], size=15, h_row=0.55)
-takeaway(s, "Codec tối ưu phổ/mel chứ không bám pha → ViSQOL quan trọng hơn SNR ở bitrate thấp")
+    ["SNR, segSNR", "Độ khớp dạng sóng (toàn câu / từng khung 20 ms)", "So với PCM, ADPCM, RVQ dạng sóng"],
+    ["SI-SNR", "SNR sau khi bỏ hệ số khuếch đại", "Phát hiện đầu ra sai pha, không tương quan"],
+    ["ViSQOL (MOS-LQO)", "Chất lượng cảm nhận, thang 1–5", "So sánh chất lượng nghe giữa các codec"],
+    ["Entropy chỉ số H", "Số bit thực sự cần nếu mã hóa entropy", "Bitrate hiệu dụng"],
+    ["Perplexity 2^H", "Số từ mã được dùng hiệu quả", "Phát hiện sụp đổ sổ mã"],
+], [2.6, 5.0, 4.5], size=15, h_row=0.6)
+takeaway(s, "SNR có thể thấp trong khi âm vẫn nghe được → báo cáo đồng thời SNR, SI-SNR và ViSQOL")
 
 s = content("Bước 3 – Hàm mất mát: dạng sóng + phổ mel đa thang + commitment",
             "Loss có ba phần. Một: sai số tuyệt đối trên dạng sóng, trọng số lambda t. Hai: sai số trên phổ mel ở 7 độ phân giải, cửa sổ từ 32 đến 2048 mẫu, tức 2 đến 128 mili giây, mỗi thang lấy cả L1 và L2; phần này so độ lớn phổ nên nắm được âm sắc. "
-            "Ba: commitment kéo latent về phía từ mã đã chọn; sg là dừng gradient. Nhóm dùng trọng số mặc định của EnCodec: lambda t bằng 0,1, lambda f bằng 1. "
-            "Lưu ý quan trọng cho phần kết quả: phổ mel bỏ qua pha, nên nếu chỉ có số hạng mel thì nhiều dạng sóng khác nhau cho cùng một loss.")
+            "Ba: commitment kéo latent về phía từ mã đã chọn; sg là dừng gradient. Cấu hình ban đầu dùng trọng số mặc định của EnCodec: lambda t bằng 0,1, lambda f bằng 1. "
+            "Lưu ý quan trọng cho phần kết quả: phổ mel bỏ qua pha, nên nếu chỉ có số hạng mel thì nhiều dạng sóng khác nhau cho cùng một loss. Phần 5 sẽ cho thấy chính điều này làm mạng không học được dạng sóng, và cách sửa là huấn luyện hai giai đoạn chỉ với L1.")
 eq(s, 9, h=1.9)
 text(s, 0.6, 3.1, 12.0, 3.3, ["S_i: phổ mel 64 băng, cửa sổ 2^i mẫu (i = 5…11 → 2 ms … 128 ms), bước 2^i/4",
-                             "λ_t = 0,1, λ_f = 1 (mặc định EnCodec, vốn đi kèm GAN – ở đây bỏ GAN)",
+                             "Ban đầu λ_t = 0,1, λ_f = 1 (mặc định EnCodec, vốn đi kèm GAN – ở đây bỏ GAN)",
                              "sg(·): dừng gradient – commitment chỉ kéo encoder, không kéo sổ mã",
                              "Phổ mel không chứa pha → số hạng dạng sóng là thứ duy nhất ràng buộc pha"], size=17, bullet=True)
 takeaway(s, "Mel nắm âm sắc, L1 nắm dạng sóng – λ_t quyết định mạng có học pha hay không")
@@ -365,7 +366,7 @@ text(s, 0.5, 1.1, 6.7, 4.6, [
     "Ô Voronoi V_k: vùng gần e_k nhất",
     "Tối ưu khi: gán láng giềng gần nhất + từ mã ở trọng tâm ô",
 ], size=19, bullet=True)
-takeaway(s, "VQ khai thác tương quan giữa các mẫu – điều PCM (từng mẫu riêng lẻ) không làm được", w=6.7)
+takeaway(s, "VQ khai thác tương quan giữa các mẫu – PCM thì không", w=6.7)
 
 s = content("k-means: lặp 'gán cụm → dời về trọng tâm' đến khi hội tụ",
             "Thuật toán Lloyd hay k-means học codebook. Hình (a) khởi tạo bằng k-means++: chọn điểm xa nhau. "
@@ -400,7 +401,7 @@ takeaway(s, "MSE: 0,53 → 0,18 → 0,066  (mỗi tầng chỉ 4 từ mã = 2 bi
 s = content("RVQ trong codec: thay latent bằng tổng n_q từ mã, gửi chỉ số",
             "Mỗi vector latent 128 chiều được lượng tử từng tầng: tầng m tìm từ mã gần phần dư nhất, trừ nó đi, phần còn lại sang tầng sau. Latent lượng tử là tổng các từ mã đã chọn. "
             "Bên phát chỉ gửi chỉ số k_m, mỗi chỉ số 10 bit vì K bằng 1024. 50 vector mỗi giây nhân 10 bit là 500 bit mỗi giây cho mỗi tầng, nên 16 tầng là 8 kbps. "
-            "Đây chính là RVQ của phần 2, chỉ khác là áp lên latent thay vì dạng sóng.")
+            "Đây chính là RVQ ở các slide trước, chỉ khác là áp lên latent thay vì dạng sóng.")
 eq(s, 7, h=1.1)
 table(s, 0.6, 2.4, 6.6, [["n_q", "1", "2", "4", "8", "16"], ["kbps", "0,5", "1", "2", "4", "8"], ["bit/mẫu", "0,031", "0,063", "0,125", "0,25", "0,5"]],
       [1.4, 1.0, 1.0, 1.0, 1.0, 1.2], size=15, h_row=0.5)
@@ -529,19 +530,21 @@ picture(s, OUTF / "fig_rvq_stage_gain.png", 7.6, 1.0, 5.3, 3.3)
 text(s, 7.7, 4.35, 5.2, 1.5, ["SQNR ≈ 6,02·R + G_VQ + C", "R = M·log₂K / D (bit/mẫu)"], size=16, bold=True)
 takeaway(s, "1 bit/mẫu: PCM −13,9 dB vs VQ 13,7 dB;  mỗi tầng RVQ: 5,96 → 1,15 dB")
 
-# Phần của từng thành viên: mỗi file slides/parts/*.py chạy theo thứ tự tên, dùng chung các hàm ở trên.
+B5 = {(int(r["C"]), int(r["n_q"])): r for r in _csv("snqr_v5b.csv")}   # C32_v5b, 200 câu test-clean
+_H5 = [B5[(32, q)]["entropy_bits"] for q in range(1, 17)]
 s = content("Căn cứ chọn K, D và n_q cho codec của nhóm",
             "Tổng hợp căn cứ chọn tham số. Ba tham số bị ràng buộc bởi ngân sách bitrate: số khung mỗi giây nhân số tầng nhân log2 K. "
-            "K bằng 1024 cho 10 bit mỗi tầng; một tầng lớn tốt hơn nhiều tầng nhỏ cùng số bit nhưng chi phí tìm kiếm tăng theo hàm mũ, nên chọn K lớn nhất còn tìm được bằng một phép nhân ma trận, rồi tăng bitrate bằng số tầng. Entropy đo được chỉ 3 đến 8 bit trên 10, nên tăng K chưa có lợi. "
-            "D bằng 128: đủ rộng để không chặn trần autoencoder; latent có số chiều nội tại thấp nên tầng đầu vẫn cho SQNR 21 đến 39 dB. "
-            "n_q: độ lợi mỗi tầng giảm dần, ở C32 tám tầng cuối chỉ thêm 2 dB; dừng thêm tầng khi SNR lượng tử đã vượt trần autoencoder.")
+            "K bằng 1024 cho 10 bit mỗi tầng; một tầng lớn tốt hơn nhiều tầng nhỏ cùng số bit nhưng chi phí tìm kiếm tăng theo hàm mũ, nên chọn K lớn nhất còn tìm được bằng một phép nhân ma trận, rồi tăng bitrate bằng số tầng. "
+            f"Ở mô hình tốt nhất C32_v5b, entropy chỉ số mỗi tầng {f1(min(_H5))} đến {f1(max(_H5))} bit trên 10, tức sổ mã được dùng gần hết. "
+            f"D bằng 128: nếu các chiều độc lập thì mỗi tầng chỉ được khoảng 0,47 dB, nhưng tầng đầu đã cho SQNR latent {f1(B5[(32, 1)]['sqnr_z'])} dB, vì latent có số chiều nội tại thấp. "
+            f"n_q: độ lợi mỗi tầng giảm dần; ở 16 tầng SNR {f2(B5[(32, 16)]['snr'])} dB chỉ còn cách trần autoencoder {f2(B5[(32, 0)]['snr'])} dB, nên thêm tầng nữa gần như không có ích.")
 picture(s, EQ / "eqc7.png", 0.5, 0.95, 12.3, 0.75)
 table(s, 0.5, 1.85, 12.3, [
     ["Tham số", "Giá trị", "Căn cứ"],
     ["Bước encoder S", "320", "50 khung/s → mỗi tầng chỉ tốn 50·log₂K bit/s"],
-    ["Sổ mã K", "1024", "10 bit/tầng; VQ 1 tầng 10 bit: 16,1 dB vs RVQ 5×K=4: 11,1 dB nhưng đắt 51×; entropy đo 3–8 bit"],
-    ["Chiều vector D", "128", "Không chặn trần AE; latent có ít chiều nội tại → tầng 1 đã cho SQNR latent 21–39 dB"],
-    ["Số tầng n_q", "1, 2, 4, 8, 16", f"0,5–8 kbps; C32: {f1(SN[(32, 1)]['sqnr_z'])} → {f1(SN[(32, 8)]['sqnr_z'])} → {f1(SN[(32, 16)]['sqnr_z'])} dB (1/8/16 tầng): lợi giảm dần"],
+    ["Sổ mã K", "1024", f"VQ 1 tầng 10 bit: 16,1 dB vs RVQ 5×K=4: 11,1 dB nhưng đắt 51×; C32_v5b dùng {f1(min(_H5))}–{f1(max(_H5))} bit/10"],
+    ["Chiều vector D", "128", f"Không chặn trần AE; latent ít chiều nội tại → tầng 1 cho SQNR latent {f1(B5[(32, 1)]['sqnr_z'])} dB (lý tưởng 0,47 dB)"],
+    ["Số tầng n_q", "1, 2, 4, 8, 16", f"0,5–8 kbps; SQNR latent {f1(B5[(32, 1)]['sqnr_z'])} → {f1(B5[(32, 8)]['sqnr_z'])} → {f1(B5[(32, 16)]['sqnr_z'])} dB; SNR 16 tầng {f2(B5[(32, 16)]['snr'])} / trần {f2(B5[(32, 0)]['snr'])} dB"],
 ], [2.3, 1.7, 8.3], size=14, h_row=0.62)
 takeaway(s, "Thêm tầng chỉ có ích khi SNR lượng tử còn thấp hơn trần autoencoder")
 
@@ -613,75 +616,98 @@ s = content("Codec thu nhỏ: dạng sóng tái tạo qua các iteration",
 picture(s, RES / "train_waveforms.png", 1.2, 0.95, 10.8, 5.0)
 takeaway(s, "Nhiễu → hình dạng chung → bám sát; sai số còn lại nằm ở thành phần tần số thấp")
 
-s = content("Codec tích chập: mel giảm rồi đi ngang, L1 dạng sóng không giảm",
-            "Ba thành phần loss của ba cỡ mô hình. Mel loss giảm nhanh trong 5 nghìn bước đầu rồi đi ngang, nghĩa là mạng đã học được đường bao phổ. "
+s = content("Codec tích chập ban đầu: mel giảm rồi đi ngang, L1 dạng sóng không giảm",
+            "Bây giờ đến codec tích chập, huấn luyện trên GPU với cấu hình ban đầu theo EnCodec: lambda t bằng 0,1, có mel, không GAN. Ba thành phần loss của ba cỡ mô hình. Mel loss giảm nhanh trong 5 nghìn bước đầu rồi đi ngang, nghĩa là mạng đã học được đường bao phổ. "
             "Nhưng L1 trên dạng sóng đứng yên quanh 0,08 suốt 20 nghìn bước: đầu ra không tiến gần dạng sóng gốc. Với lambda t bằng 0,1, số hạng này chưa tới 1 phần trăm tổng loss nên gần như không có tác dụng. "
             "Commitment tăng dần về cuối, latent đang trôi nhanh hơn sổ mã kịp theo.")
 picture(s, OUTF / "fig_codec_loss.png", 0.4, 1.0, 12.5, 4.6)
 takeaway(s, "Mạng học được đường bao phổ (mel) nhưng không học dạng sóng (L1 đứng yên ≈ 0,08)")
 
-s = content("Codec tích chập: RVQ chính xác, nhưng encoder–decoder là nút thắt",
+s = content("Codec tích chập ban đầu: RVQ chính xác, nhưng encoder–decoder là nút thắt",
             f"Trái: SQNR trong không gian ẩn tăng đều theo số tầng, ví dụ C32 từ {f1(SN[(32, 1)]['sqnr_z'])} lên {f1(SN[(32, 16)]['sqnr_z'])} dB: RVQ làm đúng việc. "
             f"Giữa: entropy chỉ số, sổ mã không sụp đổ hoàn toàn. Phải: ViSQOL. Kể cả khi bỏ hẳn lượng tử, ViSQOL chỉ {f2(VQ['C32_0'])} đến {f2(VQ['C64_0'])}, "
             f"thấp hơn cả câu gốc cộng nhiễu trắng 10 dB ({f2(VQ['noise10dB'])}). SNR dạng sóng âm, khoảng trừ 2,5 dB. Vì trần của mạng đã thấp, thêm tầng RVQ không cải thiện gì.")
 picture(s, OUTF / "fig_codec_nq.png", 0.4, 1.0, 12.5, 4.6)
 takeaway(s, f"n_q = 0 (không lượng tử): ViSQOL {f2(VQ['C32_0'])}–{f2(VQ['C64_0'])} < nhiễu 10 dB ({f2(VQ['noise10dB'])}) → lỗi ở encoder–decoder, không ở RVQ")
 
-s = content("Codec tích chập: chẩn đoán",
+s = content("Chẩn đoán: số hạng mel bất biến với pha, không còn gì ràng buộc dạng sóng",
             "Tổng hợp nguyên nhân. Phổ mel không chứa pha, nên mọi tín hiệu cùng phổ mel đều có cùng loss. EnCodec dùng lambda t bằng 0,1 vì đã có bộ phân biệt và feature matching ép đầu ra nghe tự nhiên. "
             "Nhóm bỏ GAN mà giữ nguyên trọng số, nên gần như không còn gì ràng buộc dạng sóng. Thêm vào đó là huấn luyện ngắn, 10 đến 20 nghìn bước trên 4 nghìn rưỡi câu, và LSTM học trên đoạn 1 giây nhưng phải chạy trên cả câu dài. "
-            "Thử nghiệm kiểm chứng: huấn luyện lại C16 với lambda t bằng 10, để số hạng dạng sóng cùng cỡ với mel.")
+            "Các slide sau kiểm chứng giả thuyết này: trước hết bằng một ví dụ giải tích và thí nghiệm nhỏ trên CPU, sau đó bằng thí nghiệm bỏ từng thành phần trên GPU.")
 table(s, 0.6, 1.05, 12.1, [["Triệu chứng", "Số đo", "Giải thích"],
                            ["Năng lượng đúng, dạng sóng sai", "RMS ra ≈ RMS vào; tương quan ≈ 0", "Mel chỉ so độ lớn phổ, bỏ qua pha"],
                            ["L_time không giảm", "≈ 0,08 từ bước 200 → 20 000", "λ_t = 0,1 → < 1 % tổng loss"],
                            ["Thêm tầng không đổi chất lượng", "SQNR latent 35–53 dB", "Lỗi mạng ≫ lỗi lượng tử"],
                            ["L_cmt tăng về cuối", "0,03 → 0,5–1,3", "Encoder chưa hội tụ"]],
       [3.6, 4.0, 4.5], size=14, h_row=0.6)
-takeaway(s, "Kiểm chứng bằng thí nghiệm bỏ từng thành phần (B: dev-clean, A: máy chủ) – các slide sau", y=5.0)
+takeaway(s, "Giả thuyết được kiểm chứng bằng thí nghiệm bỏ từng thành phần (CPU: dev-clean; GPU: test-clean)", y=5.0)
 
+# Slide bổ sung ở slides/parts/*.py chạy theo thứ tự tên, dùng chung các hàm ở trên.
 for part in sorted((ROOT / "slides" / "parts").glob("*.py")):
     exec(part.read_text(encoding="utf-8"))
 
-divider(6, "Đóng góp và kết luận", "Những gì nhóm đã làm và chứng minh được",
-        "Phần 6: các đóng góp của đề tài.")
+divider(6, "Đóng góp và kết luận", "Những gì nhóm đã làm, kết quả chính và hướng phát triển",
+        "Phần 6: các đóng góp, kết luận và hướng phát triển của đề tài.")
+
+with open(ROOT / "results" / "eval_codec_mean.csv", encoding="utf-8") as f:
+    ECM = {(r["method"], int(r["n_q"])): float(r["mean_visqol"]) for r in csv.DictReader(f)}
+with open(ROOT / "results" / "eval_baselines_mean.csv", encoding="utf-8") as f:
+    EBM = {(r["method"], int(float(r["kbps"]))): float(r["mean_visqol"]) for r in csv.DictReader(f)}
+RD = _csv("rvq_rate_distortion.csv")
 
 s = content("Đóng góp của đề tài",
-            "Bảy đóng góp theo đúng thứ tự trình bày. Một: hệ thống hóa từ PCM tới codec neural. Hai: RVQ cổ điển cài trên MATLAB có kiểm thử. Ba: phân tích SQNR theo số bit, cho thấy cùng 1 bit mỗi mẫu VQ hơn PCM khoảng 27 dB. "
-            "Bốn: mô hình và số đo sai số RVQ lan qua decoder. Năm: quan sát huấn luyện từng iteration trên codec thu nhỏ. Sáu: codec tích chập kiểu EnCodec trên GPU cùng bộ chẩn đoán tách được lỗi RVQ khỏi lỗi mạng. "
-            "Bảy: bộ tiêu chí chọn K, D, n_q có số đo minh chứng. Mọi con số đều sinh từ mã nguồn của nhóm.")
+            "Đề tài không nhằm vượt SoundStream hay EnCodec, mà nhằm cài đặt đúng và giải thích được từng khối của một codec RVQ. Bảy đóng góp đi theo thứ tự của báo cáo. "
+            "Một: mô tả hệ thống đến từng tensor, có bảng số tham số sinh từ mã nguồn. Hai: quy trình học viết thành 8 bước có đủ công thức. "
+            "Ba: RVQ từ nguyên lý tới cài đặt có kiểm thử, phân tích SQNR theo số bit và bộ tiêu chí chọn K, D, n_q. Bốn: mô hình sai số RVQ lan qua decoder, kiểm chứng bằng số đo. "
+            "Năm: quan sát huấn luyện đầu–cuối ở mức từng iteration. Sáu: codec tích chập trên GPU, chẩn đoán được lỗi và sửa bằng huấn luyện hai giai đoạn. "
+            "Bảy: toàn bộ mã nguồn và số liệu tái lập được; mọi con số trong bài đều sinh từ script của nhóm.")
 table(s, 0.6, 1.05, 12.1, [
-    ["", "Đóng góp", "Bằng chứng", "Trạng thái"],
-    ["1", "Hệ thống hóa PCM → VQ → RVQ → codec neural", "Chương 2 báo cáo, 25 nguồn", "Xong"],
-    ["2", "RVQ cổ điển trên MATLAB + kiểm chứng lý thuyết", "SNR 13,4 → 34,8 dB; unit test 3/3", "Xong"],
-    ["3", "Phân tích SQNR theo số bit (VQ/RVQ vs PCM)", "VQ lợi ≈ 27 dB; tầng RVQ < 6 dB", "Xong"],
-    ["4", "Mô hình + số đo sai số RVQ qua decoder", "7/8 dự đoán khớp; decoder khuếch đại ≈ 6 dB", "Xong"],
-    ["5", "Huấn luyện đầu–cuối codec thu nhỏ, quan sát từng iteration", "12,2 dB ở 16 kbps; sổ mã sụp đổ → hồi sinh", "Xong"],
-    ["6", "Codec tích chập kiểu EnCodec trên GPU + chẩn đoán + sửa", "Lỗi do mel; 2 giai đoạn: SNR 2,6 → 7,7 dB (0,5 → 8 kbps)", "Xong"],
-    ["7", "Tiêu chí chọn K, D, n_q có số đo minh chứng", "Bảng căn cứ + SQNR theo số bit", "Xong"],
-], [0.5, 5.4, 4.2, 2.0], size=13, h_row=0.56)
+    ["", "Đóng góp", "Bằng chứng", "Chương"],
+    ["1", "Mô tả hệ thống encoder – RVQ – decoder đến từng tensor", "Bảng tham số 3,9 / 14,9 / 57,5 triệu, sinh từ mã nguồn", "2"],
+    ["2", "Quy trình học viết thành 8 bước có công thức", "L1, mel, STE, Adam, EMA, quantizer dropout", "3"],
+    ["3", "RVQ: nguyên lý → cài đặt → tiêu chí chọn K, D, n_q", "1 bit/mẫu: VQ hơn PCM ≈ 27 dB; mỗi tầng RVQ < 6 dB", "4"],
+    ["4", "Mô hình + số đo sai số RVQ lan qua decoder", "7/8 dự đoán khớp; decoder khuếch đại ≈ 6,1 dB", "4, 5"],
+    ["5", "Quan sát huấn luyện đầu–cuối từng iteration", f"{f1(TEP[-1]['snr_nq8'])} dB ở 16 kbps; sổ mã sụp đổ rồi hồi sinh", "3, 5"],
+    ["6", "Codec tích chập trên GPU: chẩn đoán và sửa lỗi", f"Lỗi do mel; hai giai đoạn: SNR {f1(B5[(32, 1)]['snr'])} → {f1(B5[(32, 16)]['snr'])} dB (0,5 → 8 kbps)", "5"],
+    ["7", "Mã nguồn và số liệu tái lập được", "Mỗi hình, bảng sinh từ một CSV trong kho", "–"],
+], [0.5, 5.3, 5.3, 1.0], size=13, h_row=0.56)
 takeaway(s, "Mục tiêu: cài đặt đúng + giải thích được, không nhằm vượt SoundStream/EnCodec", y=5.75)
 
-s = content("Tiến độ và việc còn lại đến 09/12",
-            "Tiến độ: lý thuyết, RVQ cổ điển và codec thu nhỏ đã xong từ 02/12. Codec tích chập đã tìm ra lỗi huấn luyện và sửa bằng huấn luyện hai giai đoạn; "
-            "bản C32 trên đủ dữ liệu train-clean-100 sụp khi chạy tới 100 nghìn bước với tốc độ học cố định, nên đã chạy lại và dừng ở 40 nghìn bước (xong 05/12). B và C đã nộp phần chẩn đoán độc lập, baseline và ablation. "
-            "Việc còn lại là thử GAN nếu còn thời gian và hoàn thiện báo cáo.")
-table(s, 0.6, 1.05, 12.0, [
-    ["Thời gian", "Công việc", "Phụ trách", "Trạng thái"],
-    ["02/12", "Lý thuyết + RVQ cổ điển + phân tích SQNR", "A", "Xong"],
-    ["02/12", "Huấn luyện đầu–cuối codec thu nhỏ, log từng bước", "A", "Xong"],
-    ["03/12", "Codec tích chập 3 cỡ; chẩn đoán (máy chủ + kiểm chứng độc lập)", "A, B", "Xong"],
-    ["04/12", "Sửa huấn luyện (2 giai đoạn), demo", "A", "Xong"],
-    ["04–05/12", "C32 đủ dữ liệu: 100k sụp → dừng sớm 40k (v5b)", "A", "Xong"],
-    ["03–04/12", "Bộ đánh giá ViSQOL, baseline, ablation", "C", "Xong"],
-    ["07–08/12", "Thử GAN (tùy chọn), hoàn thiện báo cáo & slide", "A, B, C", "Kế hoạch"],
-    ["09/12", "Nộp báo cáo cuối", "", ""],
-], [1.7, 6.6, 1.7, 2.0], size=14, h_row=0.5)
+s = content("Kết luận: RVQ làm đúng việc; chất lượng bị chặn bởi trần autoencoder",
+            f"Tóm lại bốn kết quả chính. Một: RVQ cổ điển trên dạng sóng đúng lý thuyết, SNR tăng từ {f1(RD[0]['snr_db'])} lên {f1(RD[-1]['snr_db'])} dB khi đi từ 1 lên 8 tầng, nhưng độ lợi mỗi tầng giảm dần. "
+            "Hai: sai số RVQ đi qua decoder đúng như mô hình: hai nguồn lỗi cộng năng lượng, decoder khuếch đại sai số khoảng 6 dB. "
+            "Ba: với codec tích chập, nhóm tìm ra nguyên nhân mạng không học dạng sóng là số hạng mel bất biến với pha, và sửa bằng huấn luyện hai giai đoạn chỉ với L1. "
+            f"Bốn: mô hình tốt nhất C32_v5b đạt SNR {f1(B5[(32, 1)]['snr'])}, {f1(B5[(32, 4)]['snr'])} và {f1(B5[(32, 16)]['snr'])} dB ở 0,5, 2 và 8 kbps trên 200 câu test-clean, chỉ cách trần autoencoder 0,2 dB ở 16 tầng. "
+            f"Giới hạn lớn nhất là chất lượng cảm nhận: ViSQOL ở 8 kbps chỉ {f2(ECM[('C32_v5b', 16)])}, thấp hơn RVQ dạng sóng ở 16 kbps ({f2(EBM[('RVQ', 16)])}).")
+text(s, 0.6, 1.2, 12.1, 4.4, [
+    f"RVQ cổ điển: SNR {f1(RD[0]['snr_db'])} → {f1(RD[-1]['snr_db'])} dB (1 → 8 tầng); độ lợi mỗi tầng giảm 5,8 → 1,2 dB",
+    "Sai số RVQ qua decoder: 1/SNR_ra ≈ 1/SNR_AE + 1/SNR_q; decoder khuếch đại ≈ 6,1 dB",
+    "Codec tích chập: lỗi do mel bất biến với pha → sửa bằng huấn luyện hai giai đoạn chỉ L1",
+    f"C32_v5b: SNR {f1(B5[(32, 1)]['snr'])} / {f1(B5[(32, 4)]['snr'])} / {f1(B5[(32, 16)]['snr'])} dB ở 0,5 / 2 / 8 kbps; trần autoencoder {f1(B5[(32, 0)]['snr'])} dB",
+    f"Hạn chế: ViSQOL 8 kbps {f2(ECM[('C32_v5b', 16)])} < RVQ dạng sóng 16 kbps {f2(EBM[('RVQ', 16)])}; âm nghẹt, mất cao tần"],
+     size=22, bullet=True)
+takeaway(s, "Muốn tăng chất lượng phải nâng trần encoder–decoder, không phải thêm tầng RVQ", y=5.75)
+
+s = content("Hạn chế và hướng phát triển",
+            "Mỗi hạn chế đi kèm một hướng xử lý cụ thể. Chất lượng cảm nhận thấp vì decoder tối ưu sai số bình phương nên làm mượt, mất cao tần: hướng xử lý là thêm discriminator và feature matching như EnCodec, và khi decoder đã bám pha nhờ giai đoạn L1 thì có thể bật lại mel với trọng số nhỏ. "
+            "Huấn luyện dài với tốc độ học cố định bị sụp: cần lịch giảm tốc độ học và giữ checkpoint tốt nhất theo tập kiểm định. "
+            "Sổ mã của codec thu nhỏ còn dùng chưa hết: có thể dùng mã chuẩn hóa L2 chiều thấp kiểu DAC hoặc FSQ. "
+            "Chỉ số chưa được mã hóa entropy, và RVQ chọn từ mã gần nhất trong latent chứ không phải tốt nhất ở đầu ra; trên codec thu nhỏ, chọn theo sai số đầu ra đã cho thêm 0,35 đến 1,6 dB.")
+table(s, 0.6, 1.05, 12.1, [
+    ["Hạn chế", "Hướng phát triển"],
+    ["ViSQOL ≈ 2,2: decoder MSE làm mượt, mất cao tần", "Discriminator đa thang + feature matching; bật lại mel trọng số nhỏ"],
+    ["Tốc độ học cố định: C32_v5 sụp ở 100k bước", "Lịch giảm tốc độ học (cosine), giữ checkpoint tốt nhất"],
+    ["Sổ mã codec thu nhỏ chỉ dùng ≈ 50/256 từ mã", "Mã chuẩn hóa L2 chiều thấp (DAC) hoặc FSQ"],
+    ["Chưa mã hóa entropy chuỗi chỉ số", "Huffman hoặc mô hình ngôn ngữ nhỏ trên chỉ số"],
+    ["Chọn từ mã gần nhất trong latent", "Chọn theo sai số đầu ra: +0,35–1,6 dB (codec thu nhỏ)"],
+], [5.6, 6.5], size=15, h_row=0.62)
+takeaway(s, "Bước tiếp theo quan trọng nhất: thêm thành phần cảm nhận (GAN) trên nền huấn luyện hai giai đoạn", y=5.4)
 
 s = prs.slides.add_slide(L_TITLE)
 s.shapes.title.text = "XIN CẢM ƠN!"
 _runs(s.shapes.title.text_frame, 48, WHITE, True)
 text(s, 1.1, 4.6, 11.1, 1.0, ["Hỏi – đáp"], size=24, color=WHITE)
-notes(s, "Em xin cảm ơn thầy/cô và các bạn đã lắng nghe. Em sẵn sàng trả lời câu hỏi.")
+notes(s, "Em xin cảm ơn thầy cô và các bạn đã lắng nghe. Nhóm em xin sẵn sàng trả lời câu hỏi.")
 
 prs.save(OUT)
 print("saved", OUT, len(prs.slides), "slides")

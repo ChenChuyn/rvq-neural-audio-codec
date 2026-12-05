@@ -7,7 +7,7 @@ Encoder và decoder là hai mạng neural có trọng số $\theta$, $\phi$; ``h
 
 Việc lựa chọn hàm mất mát quyết định trực tiếp chất lượng cảm nhận của tín hiệu tái tạo $\hat{x}$. Nếu chỉ tối ưu sai số bình phương (MSE) theo từng mẫu trên miền thời gian, mô hình sẽ cực kỳ nhạy cảm với những dịch chuyển pha rất nhỏ (vốn gần như không nghe thấy bằng tai người) và có xu hướng tạo ra tín hiệu bị mờ nhòe, mất thành phần tần số cao (over-smoothing). Do đó, các codec âm thanh mạng neural kết hợp nhiều hàm mất mát bổ trợ trên cả miền thời gian và miền thời gian--tần số.
 
-\subsection{Hàm mất mát tái tạo miền thời gian $L_1$}
+\subsection{Hàm mất mát tái tạo miền thời gian \texorpdfstring{$L_1$}{L1}}
 
 Hàm mất mát miền thời gian theo chuẩn $L_1$ đo trực tiếp sai lệch biên độ trung bình giữa dạng sóng gốc $\mathbf{x}$ và dạng sóng tái tạo $\hat{\mathbf{x}}$ có độ dài $T$ mẫu:
 \begin{equation}\label{eq:loss-time}
@@ -34,17 +34,20 @@ Trực giác bổ trợ của hai số hạng trong~\cref{eq:loss-mrstft}: $\mat
 
 Tai người phân biệt rất nhạy các khác biệt tần số ở dải thấp (dưới $1\text{ kHz}$) nhưng kém nhạy hơn ở dải tần số cao. Do đó, các codec như SoundStream~\cite{zeghidour2021soundstream}, EnCodec~\cite{defossez2022encodec} và DAC~\cite{kumar2023dac} sử dụng \emph{hàm mất mát phổ Mel đa thang}, chiếu biên độ phổ STFT qua ngân hàng bộ lọc tam giác $\mathcal{M}_s$ trên thang Mel ($f_{\mathrm{mel}} = 2595 \log_{10}(1 + f / 700)$) với nhiều cỡ cửa sổ $s \in \mathcal{S}_{\mathrm{mel}}$ (ví dụ $N_{\mathrm{FFT}} = 2^i$, $i \in \{5, \dots, 11\}$):
 \begin{equation}\label{eq:loss-mel}
-    \mathcal{L}_{\mathrm{mel}}(\mathbf{x}, \hat{\mathbf{x}}) = \frac{1}{|\mathcal{S}_{\mathrm{mel}}|} \sum_{s \in \mathcal{S}_{\mathrm{mel}}} \left( \left\| \mathcal{M}_s(\mathbf{x}) - \mathcal{M}_s(\hat{\mathbf{x}}) \right\|_1 + \alpha_s \left\| \log(\mathcal{M}_s(\mathbf{x}) + \epsilon) - \log(\mathcal{M}_s(\hat{\mathbf{x}}) + \epsilon) \right\|_1 \right),
+\begin{split}
+    \mathcal{L}_{\mathrm{mel}}(\mathbf{x}, \hat{\mathbf{x}}) = \frac{1}{|\mathcal{S}_{\mathrm{mel}}|} \sum_{s \in \mathcal{S}_{\mathrm{mel}}} \Big( &\left\| \mathcal{M}_s(\mathbf{x}) - \mathcal{M}_s(\hat{\mathbf{x}}) \right\|_1 \\
+    &+ \alpha_s \left\| \log(\mathcal{M}_s(\mathbf{x}) + \epsilon) - \log(\mathcal{M}_s(\hat{\mathbf{x}}) + \epsilon) \right\|_1 \Big).
+\end{split}
 \end{equation}
-(trong SoundStream và EnCodec, thành phần log có thể dùng chuẩn $L_2$ với hệ số $\alpha_s = \sqrt{N_{\mathrm{FFT}}^{(s)}/2}$, trong khi DAC chỉ ra rằng dùng chuẩn $L_1$ trên log-mel đa thang mang lại chất lượng phục hồi hài âm rất sắc nét~\cite{kumar2023dac}).
+Các codec khác nhau ở thành phần thứ hai: SoundStream dùng chuẩn $L_2$ trên log-mel với hệ số $\alpha_s = \sqrt{N_{\mathrm{FFT}}^{(s)}/2}$; EnCodec dùng $L_1$ cộng $L_2$ ngay trên phổ mel tuyến tính, không lấy log (đây cũng là dạng được cài đặt trong đề tài, \cref{eq:codec-loss}); còn DAC dùng $L_1$ trên log-mel đa thang~\cite{kumar2023dac}.
 
 \subsection{Hàm mất mát tổng hợp có trọng số}
 
-Khi huấn luyện mô hình codec thuần tái tạo (không GAN -- cấu hình cài đặt cốt lõi trên MATLAB của đề tài), hàm mục tiêu tổng hợp là tổ hợp tuyến tính có trọng số của các hàm mất mát tái tạo và hàm mất mát lượng tử hóa:
+Khi huấn luyện codec chỉ với các hàm mất mát tái tạo (không GAN, như mọi mô hình trong đề tài), hàm mục tiêu là tổ hợp tuyến tính có trọng số của các hàm mất mát tái tạo và hàm mất mát cam kết $\mathcal{L}_{\mathrm{cmt}}$ của bộ lượng tử \cref{eq:vq-loss}:
 \begin{equation}\label{eq:loss-total}
     \mathcal{L}_{\mathrm{total}} = \lambda_{\mathrm{time}} \mathcal{L}_{\mathrm{time}} + \lambda_{\mathrm{stft}} \mathcal{L}_{\mathrm{MR\text{-}STFT}} + \lambda_{\mathrm{mel}} \mathcal{L}_{\mathrm{mel}} + \lambda_{\mathrm{cmt}} \mathcal{L}_{\mathrm{cmt}},
 \end{equation}
-trong đó các hệ số $\lambda_{\mathrm{time}}, \lambda_{\mathrm{stft}}, \lambda_{\mathrm{mel}}, \lambda_{\mathrm{cmt}} \ge 0$ cân bằng đóng góp tương đối giữa độ chính xác dạng sóng, độ trung thực phổ cảm nhận và mức độ bám sát sổ mã.
+trong đó các hệ số $\lambda_{\mathrm{time}}, \lambda_{\mathrm{stft}}, \lambda_{\mathrm{mel}}, \lambda_{\mathrm{cmt}} \ge 0$ cân bằng đóng góp tương đối giữa độ chính xác dạng sóng, độ trung thực phổ cảm nhận và mức độ bám sát sổ mã. Codec tích chập của đề tài dùng $\lambda_{\mathrm{stft}} = 0$; các trọng số còn lại cho từng mô hình được nêu ở \cref{sec:codec-learning}.
 
 \subsection{Tổng quan lý thuyết về huấn luyện đối kháng (GAN) -- hướng mở rộng}
 
@@ -53,7 +56,7 @@ trong đó các hệ số $\lambda_{\mathrm{time}}, \lambda_{\mathrm{stft}}, \la
 Để khắc phục hiện tượng này, các codec hàng đầu kết hợp thêm \textbf{huấn luyện đối kháng (Generative Adversarial Network -- GAN)}, coi bộ giải mã $G$ là mạng sinh và huấn luyện luân phiên với một tập gồm $P$ bộ phân biệt (discriminators) $\{D_p\}_{p=1}^P$ nhằm phân biệt âm thanh thật $\mathbf{x}$ với âm thanh tái tạo $\hat{\mathbf{x}}$. Ba họ bộ phân biệt chủ đạo gồm:
 \begin{itemize}
     \item \textbf{Bộ phân biệt đa thang miền thời gian (Multi-Scale Discriminator -- MSD)} từ MelGAN~\cite{kumar2019melgan}: gồm nhiều mạng tích chập 1D hoạt động trên dạng sóng gốc và các phiên bản lọc thông thấp giảm mẫu (tỷ lệ $1\times, 2\times, 4\times$), nắm bắt cả cấu trúc mịn lẫn đường bao chậm.
-    \item \textbf{Bộ phân biệt đa chu kỳ (Multi-Period Discriminator -- MPD)} từ HiFi-GAN~\cite{kong2020hifigan}: biến đổi dạng sóng 1D thành ma trận 2D theo các chu kỳ nguyên tố $p \in \{2, 3, 5, 7, 11\}$ rồi áp dụng tích chập 2D để phát hiện sai lệch tuần hoàn của cao độ tiếng nói.
+    \item \textbf{Bộ phân biệt đa chu kỳ (Multi-Period Discriminator -- MPD)} từ HiFi-GAN~\cite{kong2020hifigan}: biến đổi dạng sóng 1D thành ma trận 2D theo các chu kỳ nguyên tố $p = 2, 3, 5, 7, 11$ rồi áp dụng tích chập 2D để phát hiện sai lệch tuần hoàn của cao độ tiếng nói.
     \item \textbf{Bộ phân biệt miền thời gian--tần số (STFT / MS-STFT / MRD):} Hoạt động bằng tích chập 2D trực tiếp trên phổ STFT (biên độ hoặc phần thực--phần ảo phức) ở một hoặc nhiều độ phân giải cửa sổ, được sử dụng trong SoundStream~\cite{zeghidour2021soundstream}, EnCodec~\cite{defossez2022encodec} và DAC~\cite{kumar2023dac}.
 \end{itemize}
 
@@ -87,24 +90,31 @@ Mặc dù đơn giản và chuẩn mực cho các thuật toán mã hóa dạng 
 \end{equation}
 trong đó $\mathcal{V}$ là tập các khung có tiếng nói (năng lượng vượt ngưỡng im lặng) và phép cắt ngưỡng $\operatorname{clip}(\cdot, s_{\min}, s_{\max})$ (phổ biến với $s_{\min} = -10\text{ dB}$, $s_{\max} = 35\text{ dB}$) ngăn các khung gần như im lặng hoặc trùng khớp hoàn toàn làm lệch giá trị trung bình. Vì coi trọng công bằng cả vùng âm lượng nhỏ và lớn, segSNR tương quan tốt hơn SNR toàn cục với cảm nhận nghe thực tế.
 
+SNR toàn cục còn phạt cả sai lệch về \emph{mức âm}: một đầu ra đúng dạng sóng nhưng nhỏ hơn bản gốc vẫn có SNR thấp. \textbf{SNR bất biến theo tỷ lệ (Scale-Invariant SNR -- SI-SNR)} loại bỏ ảnh hưởng này bằng cách chiếu tín hiệu tái tạo lên tín hiệu gốc (sau khi trừ trung bình của cả hai):
+\begin{equation}\label{eq:si-snr}
+    \mathbf{s} = \frac{\hat{\mathbf{x}}^{\top}\mathbf{x}}{\|\mathbf{x}\|^2}\,\mathbf{x}, \qquad
+    \mathrm{SI\text{-}SNR} = 10 \log_{10} \frac{\|\mathbf{s}\|^2}{\|\hat{\mathbf{x}} - \mathbf{s}\|^2} \quad (\text{dB}).
+\end{equation}
+SI-SNR chỉ cao khi $\hat{\mathbf{x}}$ \emph{cùng dạng sóng} với $\mathbf{x}$; một đầu ra có phổ biên độ đúng nhưng pha ngẫu nhiên gần như không tương quan với $\mathbf{x}$ nên cho SI-SNR rất âm, dù năng lượng xấp xỉ đúng. Đây là lý do SI-SNR được dùng ở \cref{ch:thucnghiem} để phát hiện codec không học được dạng sóng.
+
 \subsection{Chỉ số chất lượng cảm nhận khách quan ViSQOL (MOS-LQO)}
 
-Ở vùng tốc độ bit thấp ($0{,}5$--$4\text{ kbps}$), codec neural có thể tái tạo tiếng nói rất tự nhiên và rõ lời nhưng có SNR/segSNR không cao do khác biệt pha vi mô ở dải tần cao. Vì vậy, đánh giá cảm nhận là không thể thiếu. Thay vì chỉ dựa vào thí nghiệm nghe chủ quan MUSHRA/MOS tốn kém nhân lực, báo cáo sử dụng \textbf{ViSQOL v3} (Virtual Speech Quality Objective Listener)~\cite{chinen2020visqol} -- thước đo khách quan mã nguồn mở được dùng rộng rãi trong các nghiên cứu SoundStream, EnCodec và DAC.
+Ở vùng tốc độ bit thấp ($0{,}5$--$4\text{ kbps}$), codec neural có thể tái tạo tiếng nói tự nhiên và rõ lời nhưng có SNR/segSNR không cao do khác biệt pha ở dải tần cao. Vì vậy cần thêm một thước đo cảm nhận. Thay cho thí nghiệm nghe chủ quan MUSHRA/MOS tốn kém nhân lực, báo cáo sử dụng \textbf{ViSQOL v3} (Virtual Speech Quality Objective Listener)~\cite{chinen2020visqol}, thước đo khách quan mã nguồn mở được dùng trong các nghiên cứu SoundStream và EnCodec; đề tài dùng hàm \texttt{visqol} của MATLAB Audio Toolbox ở chế độ tiếng nói.
 
-ViSQOL so sánh tín hiệu gốc và tín hiệu tái tạo thông qua biểu diễn phổ theo ngân hàng bộ lọc Gammatone mô phỏng ốc tai người, chia thành các mảng thời gian--tần số (spectrogram patches) và tính độ tương đồng cấu trúc phổ--thời gian \emph{NSIM} (Neurogram Similarity Index Measure). Sau đó, một mô hình hồi quy vector hỗ trợ (SVR) ánh xạ điểm NSIM sang thang điểm \textbf{MOS-LQO} (Mean Opinion Score -- Listening Quality Objective) trong khoảng từ $1{,}0$ (chất lượng rất kém) đến $5{,}0$ (chất lượng xuất sắc, gần như không phân biệt được với bản gốc; ở chế độ giọng nói $16\text{ kHz}$, giá trị cực đại thường đạt khoảng $4{,}73$).
+ViSQOL so sánh tín hiệu gốc và tín hiệu tái tạo thông qua biểu diễn phổ theo ngân hàng bộ lọc Gammatone mô phỏng ốc tai người, chia thành các mảng thời gian--tần số (spectrogram patches) và tính độ tương đồng cấu trúc phổ--thời gian \emph{NSIM} (Neurogram Similarity Index Measure). Điểm NSIM sau đó được ánh xạ sang thang \textbf{MOS-LQO} (Mean Opinion Score -- Listening Quality Objective) từ $1$ (rất kém) đến $5$ (gần như không phân biệt được với bản gốc): chế độ âm thanh dùng một mô hình hồi quy vector hỗ trợ (SVR), chế độ tiếng nói dùng một hàm ánh xạ đơn điệu của NSIM. Để có mốc trên chính dữ liệu của đề tài, \cref{sec:codec-results,sec:eval-results} đo ViSQOL của tín hiệu cộng nhiễu trắng ở SNR biết trước và của các codec kinh điển.
 
 \subsection{Bitrate, entropy chỉ số sổ mã và hiệu suất sử dụng sổ mã (Perplexity)}
 
 Ngoài chất lượng âm thanh, cần đánh giá trực tiếp mức độ nén thông tin và tình trạng ``khỏe mạnh'' của các sổ mã RVQ:
 \begin{itemize}
     \item \textbf{Bitrate danh định ($R_b$):} Tính theo~\cref{eq:codec-bitrate}, giả thiết mã hóa độ dài cố định $\log_2 K$ bit cho mỗi chỉ số (đạt cực đại khi các từ mã xuất hiện với xác suất đều $1/K$).
-    \item \textbf{Entropy chỉ số sổ mã và bitrate hiệu dụng sau mã hóa entropy:} Trên tập kiểm thử, gọi $\hat{p}_m(k)$ là tần suất xuất hiện thực nghiệm của từ mã thứ $k$ ở tầng $m$ ($\sum_{k=1}^K \hat{p}_m(k) = 1$). Entropy Shannon của phân bố chỉ số tại tầng $m$ là
+    \item \textbf{Entropy chỉ số sổ mã và bitrate hiệu dụng sau mã hóa entropy:} Trên tập kiểm thử, gọi $\hat{p}_m(k)$ là tần suất xuất hiện thực nghiệm của từ mã thứ $k$ ở tầng $m$, với $\sum_{k} \hat{p}_m(k) = 1$. Entropy Shannon của phân bố chỉ số tại tầng $m$ là
     \begin{equation}\label{eq:codebook-entropy}
         H_m = - \sum_{k=1}^{K} \hat{p}_m(k) \log_2 \hat{p}_m(k) \quad (\text{bit/khung}), \qquad 0 \le H_m \le \log_2 K,
     \end{equation}
     (quy ước $0 \log_2 0 = 0$). Theo định lý mã hóa nguồn của Shannon, nếu áp dụng một bộ mã hóa entropy không tổn hao (như mã hóa Huffman hoặc mã hóa số học -- arithmetic coding, thậm chí kết hợp mô hình xác suất có điều kiện như trong EnCodec~\cite{defossez2022encodec}), tốc độ bit trung bình tối thiểu đạt được (khi xét độc lập giữa các tầng và khung) là
     \begin{equation}\label{eq:effective-bitrate}
-        R_{b,\mathrm{ent}} = f_r \sum_{m=1}^{M} H_m \le R_b \quad (\text{bit/s}).
+        R_{b,\mathrm{ent}} = f_r \sum_{m=1}^{n_q} H_m \le R_b \quad (\text{bit/s}).
     \end{equation}
     Chênh lệch $R_b - R_{b,\mathrm{ent}}$ cho biết dư địa nén thêm nhờ mã hóa entropy mà hoàn toàn không làm tăng méo tín hiệu.
     \item \textbf{Độ bối rối (Perplexity) và tỷ lệ sử dụng sổ mã:} Từ entropy~\cref{eq:codebook-entropy}, \emph{độ bối rối} (perplexity) của sổ mã tầng $m$ được định nghĩa là
@@ -114,17 +124,15 @@ Ngoài chất lượng âm thanh, cần đánh giá trực tiếp mức độ n�
     Trực giác: $\mathrm{PPL}_m$ cho biết số lượng từ mã \emph{hiệu dụng} (tương đương một sổ mã phân bố đều có kích thước $\mathrm{PPL}_m$) mà mô hình đang thực sự khai thác. Từ đó, ta đánh giá hiệu suất sử dụng sổ mã qua tỷ lệ sử dụng độ bối rối $\eta_m = \frac{\mathrm{PPL}_m}{K} \times 100\%$ (hoặc hiệu suất entropy $H_m / \log_2 K$ và tỷ lệ từ mã hoạt động có $\hat{p}_m(k) > 0$). Giá trị $\mathrm{PPL}_m \approx K$ ($\eta_m \to 100\%$) chứng tỏ toàn bộ sổ mã được phân bố cân bằng và khai thác tối đa; ngược lại, $\mathrm{PPL}_m \ll K$ là dấu hiệu cảnh báo trực tiếp của hiện tượng sụp đổ sổ mã cần điều chỉnh siêu tham số EMA, ngưỡng thay thế mã chết hoặc hệ số cam kết $\beta$.
 \end{itemize}
 
-\medskip
-Toàn bộ hệ thống lý thuyết trình bày trong chương này -- từ thuật toán Lloyd/$k$-means, cơ chế phân rã đa tầng của RVQ, kiến trúc tích chập 1D SEANet, kỹ thuật huấn luyện STE/EMA/quantizer dropout, hàm mất mát đa độ phân giải cho đến bộ chỉ số đánh giá -- tạo thành cơ sở trực tiếp cho việc thiết kế và cài đặt hệ thống codec âm thanh RVQ trên MATLAB trong Chương~3.
 \input{chapters/ch2_train_steps}
 
 \section{Quá trình học của codec tích chập}\label{sec:codec-learning}
 
-Mục này viết lại 8 bước của \cref{sec:train-steps} cho đúng mô hình trên. Ký hiệu: $\mathbf{x}\in\mathbb{R}^{L}$ là một đoạn thoại $L = 16\,000$ mẫu, $\mathbf{z} = E_\theta(\mathbf{x}) \in \mathbb{R}^{D\times T}$ là latent với $T = L/320 = 50$ khung, $\hat{\mathbf{x}} = G_\phi(\hat{\mathbf{z}})$ là tín hiệu tái tạo; một lô gồm $B = 32$ đoạn.
+Mục này viết lại 8 bước của \cref{sec:train-steps} cho codec tích chập của \cref{sec:codec-design} (mã nguồn \texttt{src/codec/model.py}, \texttt{src/codec/train.py}). Ký hiệu riêng cho mục này: $\mathbf{x}\in\mathbb{R}^{L}$ là một đoạn thoại $L = 16\,000$ mẫu (1\,s), $\mathbf{z} = E_\theta(\mathbf{x}) \in \mathbb{R}^{D\times T}$ là latent với $T = L/320 = 50$ khung (tức $T$ và $T'$ của \cref{sec:codec-arch}), $\hat{\mathbf{x}} = G_\phi(\hat{\mathbf{z}})$ là tín hiệu tái tạo; một lô gồm $B = 32$ đoạn.
 
-\paragraph{Bước 0 -- Dữ liệu.} Mỗi đoạn được cắt ngẫu nhiên từ một câu $\mathbf{s}$ của tập huấn luyện, chuẩn hóa đỉnh rồi nhân với một hệ số khuếch đại ngẫu nhiên để mô hình không phụ thuộc mức âm:
+\paragraph{Bước 0 -- Dữ liệu.} Mỗi đoạn được cắt ngẫu nhiên từ một câu $\mathbf{s}$ của tập huấn luyện (câu ngắn hơn $L$ được đệm 0), chuẩn hóa theo đỉnh của chính đoạn đó rồi nhân với một hệ số khuếch đại ngẫu nhiên để mô hình không phụ thuộc mức âm:
 \begin{equation}\label{eq:codec-data}
-  \mathbf{x} = g\,\frac{\mathbf{s}_{t_0:t_0+L}}{\max_t |s_t|}, \qquad g \sim \mathcal{U}(0{,}3;\,0{,}95), \quad t_0 \sim \mathcal{U}\{0,\dots,|\mathbf{s}|-L\}.
+  \mathbf{x} = g\,\frac{\mathbf{s}_{t_0:t_0+L}}{\max_{t_0 \le t < t_0+L} |s_t|}, \qquad g \sim \mathcal{U}(0{,}3;\,0{,}95), \quad t_0 \sim \mathcal{U}\{0,\dots,|\mathbf{s}|-L\}.
 \end{equation}
 
 \paragraph{Bước 1 -- Khởi tạo.} Mỗi lớp tích chập được tham số hóa bằng chuẩn hóa trọng số, tách hướng và độ lớn của từng bộ lọc đầu ra $c$:
@@ -142,7 +150,7 @@ với $p$ là phần đệm để độ dài ra bằng $\lceil L_{\mathrm{in}}/s
   \mathbf{h} = W_{\mathrm{sc}} * \mathbf{x} + W_2 * \mathrm{ELU}\big(W_1 *_{d} \mathrm{ELU}(\mathbf{x})\big), \qquad
   \mathrm{ELU}(a) = \begin{cases} a, & a > 0,\\ e^{a} - 1, & a \le 0, \end{cases}
 \end{equation}
-trong đó $W_1$ là nhân 3 giãn $d$ giảm một nửa số kênh, $W_2$ và $W_{\mathrm{sc}}$ là nhân 1. Sau bốn khối, LSTM xử lý chuỗi $T$ vector $\mathbf{u}_t$ ($16C$ chiều):
+trong đó $W_1$ là nhân 3 giãn $d$ ($d = 1$ trong cài đặt) giảm một nửa số kênh, $W_2$ và $W_{\mathrm{sc}}$ là nhân 1. Sau bốn khối, LSTM xử lý chuỗi $T$ vector $\mathbf{u}_t$ ($16C$ chiều):
 \begin{equation}\label{eq:lstm}
 \begin{aligned}
   [\mathbf{i}_t;\mathbf{f}_t;\mathbf{o}_t] &= \sigma\big(W_{\{i,f,o\}}\mathbf{u}_t + U_{\{i,f,o\}}\mathbf{h}_{t-1} + \mathbf{b}_{\{i,f,o\}}\big), \qquad
@@ -156,26 +164,32 @@ rồi tích chập cuối cho $\mathbf{z}$. Mỗi cột $\mathbf{z}_t$ đi qua R
   y_c[t] = b_c + \sum_{c'} \sum_{\substack{j=0\\ s \mid (t-j)}}^{k-1} w_{c',c,j}\; x_{c'}\!\left[\tfrac{t-j}{s}\right].
 \end{equation}
 
-\paragraph{Bước 3 -- Hàm mất mát.} Hàm mất mát là \cref{eq:loss-total} bỏ phần đối kháng, với trọng số mặc định của EnCodec:
+\paragraph{Bước 3 -- Hàm mất mát.} Hàm mất mát là \cref{eq:loss-total} với $\lambda_{\mathrm{stft}} = 0$, không có phần đối kháng:
 \begin{equation}\label{eq:codec-loss}
-  \mathcal{L} = \lambda_t \underbrace{\frac{1}{BL}\|\mathbf{x}-\hat{\mathbf{x}}\|_1}_{\mathcal{L}_{\mathrm{time}}}
-  + \lambda_f \underbrace{\sum_{i=5}^{11} \Big( \overline{|S_i(\mathbf{x}) - S_i(\hat{\mathbf{x}})|} + \overline{\big(S_i(\mathbf{x}) - S_i(\hat{\mathbf{x}})\big)^2} \Big)}_{\mathcal{L}_{\mathrm{mel}}}
-  + \underbrace{\sum_{m=1}^{n_q} \overline{\big(\mathbf{r}_{m-1} - \operatorname{sg}(\mathbf{q}_m)\big)^2}}_{\mathcal{L}_{\mathrm{cmt}}},
+\begin{split}
+  \mathcal{L} = {}& \lambda_t \underbrace{\frac{1}{BL}\|\mathbf{x}-\hat{\mathbf{x}}\|_1}_{\mathcal{L}_{\mathrm{time}}}
+  + \lambda_f \underbrace{\sum_{i=5}^{11} \Big( \overline{|S_i(\mathbf{x}) - S_i(\hat{\mathbf{x}})|} + \overline{\big(S_i(\mathbf{x}) - S_i(\hat{\mathbf{x}})\big)^2} \Big)}_{\mathcal{L}_{\mathrm{mel}}} \\
+  &+ \underbrace{\sum_{m=1}^{n_q} \overline{\big(\mathbf{r}_{m-1} - \operatorname{sg}(\mathbf{q}_m)\big)^2}}_{\mathcal{L}_{\mathrm{cmt}}},
+\end{split}
 \end{equation}
-với $\lambda_t = 0{,}1$, $\lambda_f = 1$; $S_i$ là phổ mel 64 băng của STFT cửa sổ $2^i$ mẫu, bước $2^i/4$ (từ 2\,ms đến 128\,ms); gạch ngang là trung bình trên mọi phần tử. Không có số hạng sổ mã $\|\operatorname{sg}(\mathbf{r})-\mathbf{q}\|^2$ vì sổ mã học bằng EMA (bước 6).
+trong đó $S_i$ là phổ mel 64 băng (biên độ bình phương, không lấy log) của STFT cửa sổ $2^i$ mẫu, bước $2^i/4$ (từ 2\,ms đến 128\,ms); gạch ngang là trung bình trên mọi phần tử. Không có số hạng sổ mã $\|\operatorname{sg}(\mathbf{r})-\mathbf{q}\|^2$ vì sổ mã học bằng EMA (Bước 6). Hai bộ trọng số được dùng trong đề tài:
+\begin{itemize}
+  \item \textbf{Mặc định của EnCodec} ($\lambda_t = 0{,}1$, $\lambda_f = 1$, $\mathcal{L}_{\mathrm{cmt}}$ cộng theo tầng): ba mô hình ban đầu C16, C32, C64 (\cref{sec:codec-train-run}).
+  \item \textbf{Huấn luyện hai giai đoạn chỉ với $L_1$} ($\lambda_t = 1$, $\lambda_f = 0$, $\mathcal{L}_{\mathrm{cmt}}$ lấy trung bình theo $n_q$ tầng như EnCodec): giai đoạn đầu học autoencoder không có RVQ, giai đoạn sau bật RVQ. Đây là cấu hình của các mô hình C16\_v3a, C32\_v4 và các mô hình huấn luyện tiếp từ chúng (C16\_v4 từ C16\_v3a, C32\_v5b từ C32\_v4); lý do thay đổi được phân tích ở \cref{sec:codec-diag,sec:codec-v3}.
+\end{itemize}
 
-\paragraph{Bước 4 -- Lan truyền ngược.} Gradient đi từ $\mathcal{L}$ qua decoder bằng quy tắc dây chuyền; qua mỗi ELU nhân với $\mathrm{ELU}'(a) = 1$ nếu $a>0$, $e^{a}$ nếu $a \le 0$; qua LSTM bằng lan truyền ngược theo thời gian. Tại RVQ, STE (\cref{eq:ste-trick}) cho
+\paragraph{Bước 4 -- Lan truyền ngược.} Gradient đi từ $\mathcal{L}$ qua decoder bằng quy tắc dây chuyền; qua mỗi ELU nhân với $\mathrm{ELU}'(a) = 1$ nếu $a>0$, $e^{a}$ nếu $a \le 0$; qua LSTM bằng lan truyền ngược theo thời gian. Tại RVQ, STE \cref{eq:ste-trick} cho
 \begin{equation}\label{eq:codec-ste}
   \frac{\partial\mathcal{L}}{\partial\mathbf{z}_t} = \frac{\partial\mathcal{L}}{\partial\hat{\mathbf{z}}_t} + \frac{2}{N_{\mathrm{z}}}\sum_{m=1}^{n_q}\big(\mathbf{r}_{m-1,t} - \mathbf{q}_{m,t}\big),
 \end{equation}
-($N_{\mathrm{z}} = BTD$), vì mọi phần dư $\mathbf{r}_{m-1} = \mathbf{z} - \sum_{j<m}\mathbf{q}_j$ có $\partial\mathbf{r}_{m-1}/\partial\mathbf{z} = I$: mỗi tầng kéo $\mathbf{z}$ về phía từ mã của mình. Với chuẩn hóa trọng số, gradient theo $\mathbf{w}_c$ được tách thành
+($N_{\mathrm{z}} = BTD$; khi $\mathcal{L}_{\mathrm{cmt}}$ lấy trung bình theo tầng, hệ số thành $2/(n_q N_{\mathrm{z}})$), vì mọi phần dư $\mathbf{r}_{m-1} = \mathbf{z} - \sum_{j<m}\mathbf{q}_j$ có $\partial\mathbf{r}_{m-1}/\partial\mathbf{z} = I$: mỗi tầng kéo $\mathbf{z}$ về phía từ mã của mình. Với chuẩn hóa trọng số, gradient theo $\mathbf{w}_c$ được tách thành
 \begin{equation}\label{eq:wn-grad}
   \frac{\partial\mathcal{L}}{\partial g_c} = \frac{\mathbf{v}_c^{\top}}{\|\mathbf{v}_c\|}\frac{\partial\mathcal{L}}{\partial\mathbf{w}_c}, \qquad
   \frac{\partial\mathcal{L}}{\partial\mathbf{v}_c} = \frac{g_c}{\|\mathbf{v}_c\|}\Big(I - \frac{\mathbf{w}_c\mathbf{w}_c^{\top}}{\|\mathbf{w}_c\|^2}\Big)\frac{\partial\mathcal{L}}{\partial\mathbf{w}_c},
 \end{equation}
 tức hướng bộ lọc chỉ nhận thành phần gradient vuông góc với chính nó, còn độ lớn được học riêng; điều này giữ cho tốc độ học ổn định khi trọng số lớn dần.
 
-\paragraph{Bước 5 -- Adam.} Mọi tham số $\theta = (\theta_E, \phi_G)$ cập nhật theo \cref{eq:adam-mv,eq:adam-step} với $\eta = 3\cdot10^{-4}$, $\beta_1 = 0{,}5$, $\beta_2 = 0{,}9$ (giá trị của EnCodec, vốn chọn cho huấn luyện đối kháng; $\beta_1$ nhỏ làm động lượng ngắn hơn so với $0{,}9$ thường dùng).
+\paragraph{Bước 5 -- Adam.} Mọi tham số $(\theta, \phi)$ của encoder và decoder cập nhật theo \cref{eq:adam-mv,eq:adam-step} với $\eta = 3\cdot10^{-4}$ cố định suốt quá trình huấn luyện, $\beta_1 = 0{,}5$, $\beta_2 = 0{,}9$ (giá trị của EnCodec, vốn chọn cho huấn luyện đối kháng; $\beta_1$ nhỏ làm động lượng ngắn hơn so với $0{,}9$ thường dùng). Việc không giảm dần $\eta$ là một giới hạn của cài đặt, thể hiện rõ khi huấn luyện rất dài (\cref{sec:codec-v5}).
 
 \paragraph{Bước 6 -- Sổ mã EMA và thay mã chết.} Sau lan truyền xuôi, mỗi tầng cập nhật số đếm và tổng phần dư của từng từ mã theo \cref{eq:ema-n} với $\gamma = 0{,}99$, rồi đặt $\mathbf{e}_{m,k} = \mathbf{m}_{m,k}/\tilde{N}_{m,k}$ (làm trơn Laplace, \cref{eq:ema-laplace}). Từ mã có $N_{m,k} < 2$, tức trung bình chưa tới 2 lần được chọn mỗi lô gần đây, bị coi là chết và thay bằng một phần dư ngẫu nhiên của lô:
 \begin{equation}\label{eq:dead-code}
@@ -184,5 +198,5 @@ tức hướng bộ lọc chỉ nhận thành phần gradient vuông góc với 
 
 \paragraph{Bước 7 -- Quantizer dropout.} Mỗi lô bốc một số tầng $n_q \sim \mathcal{U}\{1,2,4,8,16\}$ và chỉ dùng $n_q$ tầng đầu cho cả lô; các tầng sau không được cập nhật ở lô đó. Như vậy tầng 1 học ở mọi lô, tầng 16 chỉ ở $1/5$ số lô, và một mô hình phục vụ mọi bitrate của \cref{tab:codec-bitrate}.
 
-\paragraph{Bước 8 -- Đánh giá.} Sau huấn luyện, mỗi mô hình được đo trên 200 câu \texttt{test-clean} (người nói không có trong tập huấn luyện) ở mọi $n_q = 0,\dots,16$, trong đó $n_q = 0$ là bỏ hẳn lượng tử ($\hat{\mathbf{z}} = \mathbf{z}$) để có trần chất lượng của riêng encoder--decoder. Ngoài SNR (\cref{eq:snr}) còn đo SQNR trong không gian ẩn, $10\log_{10}\big(\|\mathbf{z}\|^2/\|\mathbf{z}-\hat{\mathbf{z}}\|^2\big)$, để tách sai số do RVQ khỏi sai số do mạng, và entropy chỉ số từng tầng (\cref{eq:codebook-entropy}).
+\paragraph{Bước 8 -- Đánh giá.} Sau huấn luyện, mỗi mô hình được đo trên các câu đầu của \texttt{test-clean} (người nói không có trong tập huấn luyện; 200 câu cho các kết quả chính), mỗi câu chuẩn hóa đỉnh về 0,9, ở mọi $n_q = 0,\dots,16$, trong đó $n_q = 0$ là bỏ hẳn lượng tử ($\hat{\mathbf{z}} = \mathbf{z}$) để có trần chất lượng của riêng encoder--decoder. Ngoài SNR \cref{eq:snr} và SI-SNR \cref{eq:si-snr} còn đo SQNR trong không gian ẩn, $10\log_{10}\big(\|\mathbf{z}\|^2/\|\mathbf{z}-\hat{\mathbf{z}}\|^2\big)$, để tách sai số do RVQ khỏi sai số do mạng, và entropy chỉ số từng tầng \cref{eq:codebook-entropy}.
 

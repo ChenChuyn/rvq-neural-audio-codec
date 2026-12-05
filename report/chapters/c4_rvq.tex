@@ -76,7 +76,7 @@ trong đó hằng số $C_0$ phụ thuộc vào dạng phân bố biên độ c�
 Theo định lý lý thuyết méo--tốc độ của Shannon, ngay cả khi các thành phần của $\mathbf{z}$ độc lập thống kê, lượng tử hóa vector ($D > 1$) vẫn luôn đạt hiệu năng cao hơn hoặc bằng lượng tử hóa vô hướng ở cùng tốc độ $R$~\cite{gray1984vector,gersho1992vector}. Lợi ích của VQ đến từ ba nguồn chính: (i) \emph{độ lợi tương quan} (khai thác tương quan tuyến tính và phi tuyến giữa các chiều của $\mathbf{z}$), (ii) \emph{độ lợi hình dạng mật độ} (phân bố các từ mã bám sát đa tạp dữ liệu có xác suất cao thay vì trải đều theo lưới tích Descartes), và (iii) \emph{độ lợi đóng gói không gian} (packing gain -- các đa diện Voronoi gần dạng siêu cầu trong không gian nhiều chiều có mô-men quán tính nhỏ hơn hình siêu lập phương của lượng tử hóa vô hướng). Đây chính là nền tảng khiến VQ trở thành khối cốt lõi trong nén âm thanh hiện đại.
 
 
-\section{Thuật toán Lloyd, LBG và $k$-means}\label{sec:lbg-kmeans}
+\section{Thuật toán Lloyd, LBG và \texorpdfstring{$k$}{k}-means}\label{sec:lbg-kmeans}
 %==============================================================================
 
 Trong thực tế, hàm mật độ xác suất $p(\mathbf{z})$ hiếm khi biết trước dưới dạng giải tích; thay vào đó ta có tập dữ liệu huấn luyện hữu hạn $\mathcal{Z} = \{\mathbf{z}^{(1)}, \mathbf{z}^{(2)}, \dots, \mathbf{z}^{(N)}\} \subset \mathbb{R}^D$. Khi thay kỳ vọng trong~\cref{eq:vq-mse} bằng trung bình thực nghiệm trên $\mathcal{Z}$, hàm mục tiêu trở thành
@@ -185,7 +185,7 @@ Ngay cả ở tốc độ thấp hơn nhiều là $R_b = 2\text{ kbps}$ tại $5
 
 Lượng tử hóa vector dư (Residual Vector Quantization -- RVQ), vốn được Juang và Gray đề xuất lần đầu trong mã hóa tiếng nói dưới tên gọi \emph{lượng tử hóa vector đa tầng} (Multistage VQ -- MSVQ)~\cite{juang1982multiple,gersho1992vector}, giải quyết bài toán bùng nổ sổ mã bằng cách phân rã phép lượng tử hóa một lần ở độ phân giải cao thành chuỗi $M$ bước lượng tử hóa tuần tự ở độ phân giải thấp hơn, trong đó mỗi tầng lượng tử hóa \emph{phần dư} (sai số còn lại) của các tầng đứng trước~\cite{zeghidour2021soundstream}.
 
-\subsection{Mô hình toán học của RVQ $M$ tầng}
+\subsection{Mô hình toán học của RVQ \texorpdfstring{$M$}{M} tầng}
 
 Cho vector đầu vào $\mathbf{z} \in \mathbb{R}^D$ và chuỗi $M$ bộ lượng tử hóa vector $Q_1, Q_2, \dots, Q_M$ với các sổ mã tương ứng $\mathcal{C}_1, \mathcal{C}_2, \dots, \mathcal{C}_M \subset \mathbb{R}^D$, mỗi sổ mã có kích thước $K$ (tổng quát có thể khác nhau $K_m$, nhưng trong các codec neural thường chọn đồng nhất $K_m = K$). Quá trình mã hóa RVQ được định nghĩa đệ quy từ phần dư ban đầu $\mathbf{r}_0 = \mathbf{z}$: với mỗi tầng $m = 1, 2, \dots, M$,
 \begin{align}
@@ -201,7 +201,7 @@ Từ quan hệ đệ quy~\cref{eq:rvq-res}, có thể thấy ngay sai số lư�
 \begin{equation}\label{eq:rvq-err}
     \mathbf{z} - \hat{\mathbf{z}} = \mathbf{r}_0 - \sum_{m=1}^{M} \mathbf{q}_m = \mathbf{r}_M.
 \end{equation}
-Trực giác hình học của~\cref{eq:rvq-idx}--\cref{eq:rvq-err} rất sáng rõ: tầng $m=1$ đặt một xấp xỉ thô $\mathbf{q}_1$ cho $\mathbf{z}$; tầng $m=2$ nhìn vào vector sai số $\mathbf{r}_1 = \mathbf{z} - \mathbf{q}_1$ để bù phần thiếu hụt bằng $\mathbf{q}_2$; cứ tiếp tục như vậy, mỗi tầng bổ sung lại thu hẹp bán kính sai số còn lại. Nếu sổ mã mỗi tầng chứa vector không hoặc được tối ưu theo điều kiện trọng tâm trên phân bố phần dư, năng lượng sai số trung bình giảm đơn điệu theo số tầng:
+Trực giác hình học của~\cref{eq:rvq-idx}--\cref{eq:rvq-err} rất sáng rõ: tầng $m=1$ đặt một xấp xỉ thô $\mathbf{q}_1$ cho $\mathbf{z}$; tầng $m=2$ nhìn vào vector sai số $\mathbf{r}_1 = \mathbf{z} - \mathbf{q}_1$ để bù phần thiếu hụt bằng $\mathbf{q}_2$; cứ tiếp tục như vậy, mỗi tầng bổ sung lại thu hẹp bán kính sai số còn lại. Nếu sổ mã mỗi tầng chứa vector $\mathbf{0}$ hoặc được tối ưu theo điều kiện trọng tâm trên phân bố phần dư, năng lượng sai số trung bình giảm đơn điệu theo số tầng:
 \begin{equation}\label{eq:rvq-energy}
     \mathbb{E}\!\left[\|\mathbf{r}_M\|_2^2\right] \le \mathbb{E}\!\left[\|\mathbf{r}_{M-1}\|_2^2\right] \le \dots \le \mathbb{E}\!\left[\|\mathbf{r}_1\|_2^2\right] \le \mathbb{E}\!\left[\|\mathbf{r}_0\|_2^2\right].
 \end{equation}
@@ -221,7 +221,7 @@ Sức mạnh của RVQ thể hiện qua sự tách biệt giữa \emph{số đi�
         B = M \log_2 K \quad (\text{bit/khung}).
     \end{equation}
     Tập các điểm tái tạo khả dĩ là tổng Minkowski $\mathcal{C}_{\mathrm{eff}} = \mathcal{C}_1 + \mathcal{C}_2 + \dots + \mathcal{C}_M$, có kích thước tối đa lên tới $K^M = 2^{M \log_2 K}$ điểm trong $\mathbb{R}^D$.
-    \item \textbf{Giảm độ phức tạp theo hàm mũ:} Thay vì lưu và tìm kiếm trên $K^M$ từ mã như VQ đơn tầng, RVQ chỉ lưu $M \cdot K$ từ mã (bộ nhớ $\mathcal{O}(M K D)$) và khi tìm kiếm tuần tự tham lam chỉ thực hiện $M \cdot K$ phép đo khoảng cách (độ phức tạp $\mathcal{O}(M K D)$). Quay lại ví dụ $B = 160\text{ bit/khung}$ ở \cref{sec:codebook-explosion}: nếu dùng $M = 16$ tầng với $K = 1024$ ($\log_2 K = 10\text{ bit}$), RVQ chỉ cần lưu $16 \times 1024 = 16\,384$ từ mã thay vì $2^{160}$ từ mã!
+    \item \textbf{Giảm độ phức tạp theo hàm mũ:} Thay vì lưu và tìm kiếm trên $K^M$ từ mã như VQ đơn tầng, RVQ chỉ lưu $M \cdot K$ từ mã (bộ nhớ $\mathcal{O}(M K D)$) và khi tìm kiếm tuần tự tham lam chỉ thực hiện $M \cdot K$ phép đo khoảng cách (độ phức tạp $\mathcal{O}(M K D)$). Quay lại ví dụ $B = 160\text{ bit/khung}$ ở \cref{sec:codebook-explosion}: nếu dùng $M = 16$ tầng với $K = 1024$ ($\log_2 K = 10\text{ bit}$), RVQ chỉ cần lưu $16 \times 1024 = 16\,384$ từ mã thay vì $2^{160}$ từ mã.
     \item \textbf{Tính chất thô-đến-tinh (coarse-to-fine) và co giãn bitrate (bitrate scalability):} Do cấu trúc cộng dồn, chỉ bằng cách giữ lại $M' \le M$ chỉ số đầu tiên $(k_1, \dots, k_{M'})$, bộ giải mã vẫn có thể tái tạo tức thời một bản xấp xỉ hợp lệ:
     \begin{equation}\label{eq:rvq-scalable}
         \hat{\mathbf{z}}^{(M')} = \sum_{m=1}^{M'} \mathbf{q}_m, \qquad 1 \le M' \le M.
@@ -260,9 +260,10 @@ $\hat{\mathbf{z}}_{\mathrm{dec}} \leftarrow \mathbf{0}_D$\;
 
 Bên cạnh RVQ, hai phương pháp rời rạc hóa quan trọng khác thường được đối chiếu trong học biểu diễn và nén tín hiệu là \textbf{lượng tử hóa tích} (Product Vector Quantization -- PQ)~\cite{gersho1992vector,jegou2011product} và \textbf{lượng tử hóa vô hướng hữu hạn} (Finite Scalar Quantization -- FSQ)~\cite{mentzer2024fsq}:
 \begin{itemize}
-    \item \textbf{Product VQ (PQ):} Tách vector $\mathbf{z} \in \mathbb{R}^D$ thành $M$ vector con trực giao $\mathbf{z}^{(1)}, \dots, \mathbf{z}^{(M)} \in \mathbb{R}^{D/M}$ và lượng tử hóa độc lập từng khối con bằng sổ mã riêng kích thước $K$. PQ cũng đạt $B = M \log_2 K$ bit và độ phức tạp $\mathcal{O}(K D)$ thậm chí song song hóa dễ hơn RVQ (không phụ thuộc tuần tự giữa các tầng). Tuy nhiên, PQ giả định các khối con có thể mã hóa độc lập nên bỏ qua tương quan giữa các nhóm chiều khác nhau, và quan trọng hơn là \emph{không có tính phân cấp thô-đến-tinh}: bỏ bớt một khối con sẽ làm mất hoàn toàn thông tin của một phần không gian đặc trưng, khó hỗ trợ co giãn bitrate linh hoạt như RVQ.
+    \item \textbf{Product VQ (PQ):} Tách $\mathbf{z} \in \mathbb{R}^D$ thành $M$ vector con rời nhau $\mathbf{z}^{(1)}, \dots, \mathbf{z}^{(M)} \in \mathbb{R}^{D/M}$ rồi lượng tử hóa độc lập từng khối con bằng sổ mã riêng kích thước $K$. PQ cũng đạt $B = M \log_2 K$ bit và độ phức tạp $\mathcal{O}(K D)$ thậm chí song song hóa dễ hơn RVQ (không phụ thuộc tuần tự giữa các tầng). Tuy nhiên, PQ giả định các khối con có thể mã hóa độc lập nên bỏ qua tương quan giữa các nhóm chiều khác nhau, và quan trọng hơn là \emph{không có tính phân cấp thô-đến-tinh}: bỏ bớt một khối con sẽ làm mất hoàn toàn thông tin của một phần không gian đặc trưng, khó hỗ trợ co giãn bitrate linh hoạt như RVQ.
     \item \textbf{Finite Scalar Quantization (FSQ)~\cite{mentzer2024fsq}:} Chiếu $\mathbf{z}$ xuống không gian chiều thấp $d \ll D$ (ví dụ $d = 5$--$8$), nén từng thành phần bằng hàm $\tanh$ vào biên hữu hạn rồi làm tròn trực tiếp về lưới $L_j$ mức nguyên cố định trên mỗi chiều $j$, tạo sổ mã ngầm kích thước $K_{\mathrm{FSQ}} = \prod_{j=1}^d L_j$. FSQ cực kỳ đơn giản vì không cần học sổ mã, không cần commitment loss hay cập nhật EMA và hầu như miễn nhiễm với sụp đổ sổ mã; tuy vậy, lưới cố định kém linh hoạt hơn trong việc thích nghi mật độ phi đều của dữ liệu âm thanh và bản thân FSQ đơn tầng cũng không tự nhiên tạo ra cấu trúc đa bitrate nhúng như RVQ (trừ khi kết hợp thêm cấu trúc phân cấp hoặc nhiều nhánh).
 \end{itemize}
+\Cref{tab:vq-compare} tóm tắt ba cách rời rạc hóa theo các tiêu chí liên quan trực tiếp tới codec âm thanh; tính co giãn bitrate là lý do chính để đề tài chọn RVQ.
 
 \begin{table}[t]
 \centering
@@ -275,7 +276,7 @@ Cơ chế phân rã & Tổng tuần tự $M$ phần dư trên toàn bộ $\mathb
 Độ phức tạp tìm kiếm & $\mathcal{O}(M K D)$ (tuần tự theo tầng) & $\mathcal{O}(K D)$ (song song hoàn toàn) & $\mathcal{O}(d)$ (không cần tìm láng giềng gần nhất) \\
 Co giãn bitrate & Tự nhiên (thô-đến-tinh, cắt bớt tầng) & Kém (các nhóm chiều bình đẳng) & Không tự nhiên ở dạng đơn tầng \\
 Nguy cơ sụp đổ sổ mã & Có (cần EMA, khởi tạo $k$-means, thay mã chết hoặc chuẩn hóa $L_2$) & Có (trên từng sổ mã con) & Hầu như không (sổ mã lưới cố định) \\
-Phù hợp codec âm thanh & Rất cao (chuẩn công nghiệp hiện nay) & Trung bình (hay dùng trong tìm kiếm vector) & Cao khi ưu tiên huấn luyện đơn giản, cố định bitrate \\
+Phù hợp codec âm thanh & Rất cao (SoundStream, EnCodec, DAC đều dùng) & Trung bình (hay dùng trong tìm kiếm vector) & Cao khi ưu tiên huấn luyện đơn giản, cố định bitrate \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -331,7 +332,7 @@ Với mỗi tầng $m \in \{1, \dots, M\}$ và mỗi từ mã $k \in \{1, \dots,
 \end{equation}
 Khi sử dụng cập nhật EMA~\cref{eq:ema-n}--\cref{eq:ema-laplace}, thành phần $\mathcal{L}_{\mathrm{cb}}$ trong~\cref{eq:vq-loss} được loại bỏ và chỉ giữ lại hàm mất mát cam kết $\beta \mathcal{L}_{\mathrm{cmt}}$ để huấn luyện bộ mã hóa. Cập nhật EMA giúp từ mã thích nghi nhanh hơn với sự thay đổi phân bố đầu ra encoder và không phụ thuộc vào bộ tối ưu Adam của phần mạng còn lại.
 
-\subsection{Khởi tạo sổ mã bằng $k$-means và thay thế từ mã ``chết''}
+\subsection{Khởi tạo sổ mã bằng \texorpdfstring{$k$}{k}-means và thay thế từ mã ``chết''}
 
 Một hiện tượng thất bại phổ biến khi huấn luyện VQ/RVQ trong mạng neural là \textbf{sụp đổ sổ mã} (codebook collapse): chỉ một tỷ lệ nhỏ từ mã liên tục được chọn và cập nhật, trong khi phần lớn từ mã còn lại nằm ngoài miền phân bố thực tế của $\mathbf{r}_{m-1}$, không bao giờ nhận được gán cụm và trở thành các \emph{từ mã chết} (dead codes), làm lãng phí dung lượng biểu diễn và giảm mạnh bitrate hiệu dụng. Để khắc phục, SoundStream~\cite{zeghidour2021soundstream} và EnCodec~\cite{defossez2022encodec} kết hợp hai cơ chế bổ trợ:
 \begin{enumerate}
@@ -348,7 +349,7 @@ Ngoài cơ chế EMA + thay thế mã chết, DAC~\cite{kumar2023dac} đề xu�
 
 \subsection{Loại bỏ ngẫu nhiên tầng lượng tử (Quantizer Dropout)}
 
-Nếu huấn luyện mô hình luôn dùng đủ $M$ tầng lượng tử hóa, bộ giải mã sẽ phụ thuộc vào toàn bộ $M$ tầng và chất lượng sụp đổ mạnh khi cắt bớt xuống $M' < M$ tầng lúc suy luận. Để một mô hình duy nhất hoạt động tối ưu trên cả dải bitrate (ví dụ $0{,}5$--$4\text{ kbps}$), SoundStream~\cite{zeghidour2021soundstream} đề xuất kỹ thuật \textbf{quantizer dropout} (structured dropout): với mỗi mẫu âm thanh trong mini-batch, lấy mẫu ngẫu nhiên đồng đều số tầng hoạt động
+Nếu huấn luyện mô hình luôn dùng đủ $M$ tầng lượng tử hóa, bộ giải mã sẽ phụ thuộc vào toàn bộ $M$ tầng và chất lượng sụp đổ mạnh khi cắt bớt xuống $M' < M$ tầng lúc suy luận. Để một mô hình duy nhất hoạt động tối ưu trên cả dải bitrate (3--18\,kbps trong SoundStream, 0,5--8\,kbps trong codec của đề tài), SoundStream~\cite{zeghidour2021soundstream} đề xuất kỹ thuật \textbf{quantizer dropout} (structured dropout): với mỗi mẫu âm thanh trong mini-batch, lấy mẫu ngẫu nhiên đồng đều số tầng hoạt động
 \begin{equation}\label{eq:q-dropout}
     n_q \sim \mathcal{U}\{1, 2, \dots, M\},
 \end{equation}
@@ -502,7 +503,7 @@ Hằng số $C$ phụ thuộc phân bố tín hiệu (như ở PCM), còn $G_{\m
 
 \subsection{Kiểm chứng thực nghiệm}
 
-Chúng tôi quét ba họ bộ lượng tử trên cùng dữ liệu giọng nói (\texttt{sweep\_sqnr\_bits.m}, 300 câu huấn luyện, 20 câu kiểm thử của người nói khác): PCM đều $b = 1..8$ bit trên dải $[-A, A]$ với $A = \max|x|$; VQ đơn tầng với $D \in \{2, 4, 8\}$ và $K = 2^2..2^{10}$; RVQ với $(D, K) \in \{(4,16), (8,256), (16,256)\}$ và $M = 1..8$. Kết quả ở \cref{fig:sqnr-bits,fig:rvq-stage-gain} và \cref{tab:sqnr-bits}.
+Nhóm quét ba họ bộ lượng tử trên cùng dữ liệu giọng nói (\texttt{sweep\_sqnr\_bits.m}, 300 câu huấn luyện, 20 câu kiểm thử của người nói khác): PCM đều $b = 1..8$ bit trên dải $[-A, A]$ với $A = \max|x|$; VQ đơn tầng với $D \in \{2, 4, 8\}$ và $K = 2^2..2^{10}$; RVQ với $(D, K) \in \{(4,16), (8,256), (16,256)\}$ và $M = 1..8$. Kết quả ở \cref{fig:sqnr-bits,fig:rvq-stage-gain} và \cref{tab:sqnr-bits}.
 
 \begin{figure}[t]
 \centering
@@ -528,15 +529,15 @@ VQ đơn tầng $D=2$ ($K=4$ khi $R=1$) & 5,9 & 23,1 & -- \\
 VQ đơn tầng $D=8$, $K=256$ (= RVQ 1 tầng) & 13,7 & -- & -- \\
 RVQ $D=4$, $K=16$ & 10,8 & 21,9 & 28,7 \\
 RVQ $D=8$, $K=256$ & 13,7 & 26,7 & 33,7 \\
-RVQ $D=16$, $K=256$ & -- & 25,1 & -- \\
+RVQ $D=16$, $K=256$ & 13,7 & 25,1 & -- \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \paragraph{Nhận xét.}
 \begin{enumerate}
-  \item \textbf{PCM khớp lý thuyết.} Với $b \ge 4$, SQNR đo lệch lý thuyết dưới 1\,dB và độ dốc $\approx 6{,}3$\,dB/bit. Giọng nói có hệ số đỉnh $A/\sigma = 13$, làm PCM mất $20\log_{10}13 = 22{,}3$\,dB so với tín hiệu toàn thang: đây là lý do PCM rất kém ở số bit thấp.
-  \item \textbf{Cùng $R$, VQ vượt xa PCM.} Ở 1 bit/mẫu, PCM chỉ đạt $-13{,}9$\,dB, còn VQ $D=8$ đạt 13,7\,dB, tức $G_{\mathrm{VQ}} \approx 27$\,dB. Phần lớn đến từ việc VQ đặt từ mã theo phân bố thực của giọng nói (không lãng phí mức cho biên độ đỉnh hiếm gặp) và khai thác tương quan giữa các mẫu liền kề. $D$ càng lớn thì lợi càng lớn ở cùng $R$ (5,9 $\to$ 10,8 $\to$ 13,7\,dB với $D = 2, 4, 8$).
+  \item \textbf{PCM khớp lý thuyết.} Đường lý thuyết là $\mathrm{SQNR} = 6{,}02\,b + 4{,}77 - 20\log_{10}(A/\sigma)$. Với $b \ge 4$, SQNR đo lệch lý thuyết không quá 1,04\,dB và độ dốc $\approx 6{,}3$\,dB/bit (\texttt{results/sqnr\_pcm.csv}). Giọng nói có hệ số đỉnh $A/\sigma \approx 13$ (22,3\,dB), nên PCM mất khoảng 17,5\,dB so với một tín hiệu phân bố đều toàn thang ($A/\sigma = \sqrt{3}$): đây là lý do PCM rất kém ở số bit thấp.
+  \item \textbf{Cùng $R$, VQ vượt xa PCM.} Ở 1 bit/mẫu, PCM chỉ đạt $-13{,}9$\,dB, còn VQ $D=8$ đạt 13,7\,dB, tức $G_{\mathrm{VQ}} \approx 27{,}6$\,dB. Phần lớn đến từ việc VQ đặt từ mã theo phân bố thực của giọng nói (không lãng phí mức cho biên độ đỉnh hiếm gặp) và khai thác tương quan giữa các mẫu liền kề. Ở cùng $R = 1$, lợi tăng theo $D$ từ 2 tới 8 (5,9 $\to$ 10,8 $\to$ 13,7\,dB với $D = 2, 4, 8$) rồi dừng: $D = 16$ (RVQ hai tầng) cũng chỉ đạt 13,7\,dB, và ở $R = 4$ còn thấp hơn $D = 8$ (\cref{tab:sqnr-bits}).
   \item \textbf{Mỗi tầng RVQ cho ít hơn 6,02\,dB và giảm dần} (\cref{fig:rvq-stage-gain}). Với $D=8$, $K=256$ (lý tưởng 6,02\,dB/tầng), độ lợi giảm từ 5,96\,dB ở tầng 2 xuống 1,15\,dB ở tầng 8. Hai nguyên nhân: huấn luyện tham lam từng tầng không tối ưu đồng thời, và phần dư sau các tầng đầu gần như nhiễu trắng nên không còn tương quan để khai thác.
   \item \textbf{RVQ hiệu quả nhất ở tốc độ thấp.} Do độ lợi giảm dần, ở $R = 8$ PCM (31,7\,dB) gần đuổi kịp RVQ $D=8$ (33,7\,dB) và đã vượt RVQ $D=4$ (28,7\,dB). Điều này lý giải vì sao codec neural chỉ dùng RVQ ở vùng bitrate thấp, nơi lợi thế của VQ là lớn nhất.
 \end{enumerate}
@@ -547,6 +548,6 @@ Trong codec neural, lượng tử hóa nằm ở không gian ẩn nên số bit 
 \begin{equation}\label{eq:snr-combine}
   \frac{1}{\mathrm{SNR}_{\mathrm{ra}}} \approx \frac{1}{\mathrm{SNR}_{\mathrm{AE}}} + \frac{1}{\mathrm{SNR}_{q}},
 \end{equation}
-trong đó $\mathrm{SNR}_{\mathrm{AE}}$ là SNR của autoencoder không lượng tử (trần chất lượng: thêm tầng RVQ không thể vượt qua) và $\mathrm{SNR}_q$ tuân theo~\cref{eq:rvq-rate-per-sample} trong không gian ẩn. Vì codec tối ưu loss phổ/mel chứ không bám pha, SNR dạng sóng ở bitrate thấp có thể rất thấp trong khi chất lượng cảm nhận vẫn cao; do đó ở bản cuối chúng tôi sẽ báo cáo đồng thời SQNR trong không gian ẩn ($\mathbf{z}$ so với $\hat{\mathbf{z}}$) và ViSQOL ở đầu ra.
+trong đó $\mathrm{SNR}_{\mathrm{AE}}$ là SNR của autoencoder không lượng tử (trần chất lượng: thêm tầng RVQ không thể vượt qua) và $\mathrm{SNR}_q$ tuân theo~\cref{eq:rvq-rate-per-sample} trong không gian ẩn. Các codec như EnCodec tối ưu loss phổ/mel kèm huấn luyện đối kháng chứ không bám pha, nên SNR dạng sóng ở bitrate thấp có thể rất thấp trong khi chất lượng cảm nhận vẫn cao. Vì vậy \cref{ch:thucnghiem} báo cáo đồng thời ba đại lượng: SQNR trong không gian ẩn ($\mathbf{z}$ so với $\hat{\mathbf{z}}$) để đánh giá riêng RVQ, SNR dạng sóng ở đầu ra và ViSQOL.
 
 \input{chapters/c4_choose_params}
