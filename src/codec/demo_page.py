@@ -30,6 +30,7 @@ def main():
     p.add_argument("--in", dest="inp", required=True)
     p.add_argument("--sec", type=float, default=4.0, help="cắt đoạn đầu dài bao nhiêu giây")
     p.add_argument("--out", default="demo.html")
+    p.add_argument("--dump", help="thư mục ghi ref.wav, nq*.wav, idx.csv, snr.csv để vẽ hình báo cáo")
     a = p.parse_args()
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     s = torch.load(a.ckpt, map_location=dev, weights_only=True)
@@ -53,6 +54,15 @@ def main():
         snr = 10 * np.log10((x ** 2).sum() / ((x - y) ** 2).sum())
         rows.append((nq, m.kbps(nq), nq * T * bits, snr, y))
     I = torch.stack(idx).cpu().numpy()  # (16, T)
+    if a.dump:
+        import os
+        os.makedirs(a.dump, exist_ok=True)
+        sf.write(os.path.join(a.dump, "ref.wav"), x, 16000, subtype="FLOAT")
+        for nq, _, _, _, y in rows:
+            sf.write(os.path.join(a.dump, f"nq{nq}.wav"), y, 16000, subtype="FLOAT")
+        np.savetxt(os.path.join(a.dump, "idx.csv"), I, fmt="%d", delimiter=",")  # hàng = tầng, cột = khung
+        with open(os.path.join(a.dump, "snr.csv"), "w") as f:
+            f.write("n_q,kbps,bits,snr\n" + "".join(f"{r[0]},{r[1]:g},{r[2]},{r[3]:.4f}\n" for r in rows))
 
     nshow = 12
     code_rows = "".join(

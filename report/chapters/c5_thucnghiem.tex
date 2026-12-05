@@ -1,15 +1,15 @@
 \chapter{Thực nghiệm và kết quả}\label{ch:thucnghiem}
 
-Các thí nghiệm đi từ đơn giản tới đầy đủ: RVQ cổ điển trực tiếp trên dạng sóng (\cref{sec:rvq-classic}), một codec MLP thu nhỏ để đo sai số RVQ qua decoder và quan sát huấn luyện từng bước (\cref{sec:exp-decoder,sec:exp-train}), rồi codec tích chập đầy đủ huấn luyện trên GPU (\cref{sec:codec-train-run}). Mọi số liệu được sinh bởi mã nguồn trong kho của nhóm và ghi ra tệp CSV trong \texttt{results/}.
+Các thí nghiệm đi từ đơn giản tới đầy đủ: RVQ cổ điển trực tiếp trên dạng sóng (\cref{sec:rvq-classic}), một codec MLP thu nhỏ để đo sai số RVQ qua decoder và quan sát huấn luyện từng bước (\cref{sec:exp-decoder,sec:exp-train}), rồi codec tích chập đầy đủ huấn luyện trên GPU (\cref{sec:codec-train-run}): chẩn đoán, sửa cách huấn luyện, huấn luyện dài và demo. Cuối chương, mọi phương pháp được đặt chung một giao thức đo để so sánh (\cref{sec:eval-protocol,sec:eval-results}) và một số tham số được ablation trên codec thu nhỏ. Mọi hình và số liệu được sinh bởi mã nguồn trong kho của nhóm (MATLAB R2025b cho RVQ cổ điển và codec thu nhỏ, PyTorch cho codec tích chập) và ghi ra tệp CSV trong \texttt{results/}.
 
-Với RVQ cổ điển, chúng tôi cài đặt RVQ cổ điển trực tiếp trên MATLAB để kiểm chứng các tính chất lý thuyết ở \cref{ch:rvq}. Bộ công cụ gồm \texttt{rvq\_fit} (huấn luyện tham lam từng tầng bằng $k$-means++), \texttt{rvq\_encode}/\texttt{rvq\_decode} và một bộ kiểm thử đơn vị (\texttt{test\_rvq\_basic}, 3/3 ca đạt). Toàn bộ hình và số liệu trong chương này được sinh từ mã nguồn tự viết, chạy trên MATLAB R2025b.
+Với RVQ cổ điển, nhóm cài đặt trực tiếp trên MATLAB để kiểm chứng các tính chất lý thuyết ở \cref{ch:rvq}. Bộ công cụ gồm \texttt{rvq\_fit} (huấn luyện tham lam từng tầng bằng $k$-means++), \texttt{rvq\_encode}/\texttt{rvq\_decode} và một bộ kiểm thử đơn vị (\texttt{test\_rvq\_basic}, 3/3 ca đạt).
 
 \section{RVQ cổ điển trên dạng sóng: thiết lập}\label{sec:rvq-classic}
 
 \begin{itemize}
   \item \textbf{Dữ liệu:} LibriSpeech \texttt{dev-clean}~\cite{panayotov2015librispeech} (2703 câu, 40 người nói, 16\,kHz). Chia theo người nói để tránh rò rỉ: 32 người nói để huấn luyện (400 câu, $\approx 5{,}8$ triệu vector), 8 người nói để kiểm thử (40 câu).
   \item \textbf{Biểu diễn:} RVQ trên miền dạng sóng, mỗi vector là một khung $D=8$ mẫu liên tiếp (0,5\,ms). Mỗi tầng dùng sổ mã $K=256$ (8 bit), tức 1 bit/mẫu và 16\,kbps mỗi tầng; số tầng $n_q = 1,\dots,8$.
-  \item \textbf{Chỉ số:} SNR, segSNR (khung 20\,ms, cắt ngưỡng $[-10, 35]$\,dB), entropy chỉ số~\cref{eq:effective-bitrate} và ViSQOL chế độ tiếng nói (hàm \texttt{visqol} của Audio Toolbox) trên 5 câu kiểm thử.
+  \item \textbf{Chỉ số:} SNR, segSNR (khung 20\,ms, cắt ngưỡng $[-10, 35]$\,dB), entropy chỉ số~\cref{eq:effective-bitrate} và ViSQOL chế độ tiếng nói (hàm \texttt{visqol} của Audio Toolbox) trên 5 câu kiểm thử đầu tiên.
 \end{itemize}
 Thí nghiệm này mang tính \emph{minh họa}: miền dạng sóng có tốc độ khung rất cao (2000 vector/s), nên bitrate lớn hơn nhiều so với codec neural. Mục đích là quan sát trực tiếp hành vi méo--tốc độ của RVQ.
 
@@ -23,7 +23,7 @@ Thí nghiệm này mang tính \emph{minh họa}: miền dạng sóng có tốc �
 
 \begin{table}[t]
 \centering
-\caption{Kết quả RVQ miền dạng sóng trên tập kiểm thử (8 người nói không có trong tập huấn luyện).}\label{tab:rd}
+\caption{Kết quả RVQ miền dạng sóng trên tập kiểm thử (8 người nói không có trong tập huấn luyện); ViSQOL trung bình 5 câu. Tiết kiệm $= 1 - $ entropy/bitrate (\texttt{results/rvq\_rate\_distortion.csv}).}\label{tab:rd}
 \begin{tabular}{@{}ccccccc@{}}
 \toprule
 $n_q$ & Bitrate (kbps) & SNR (dB) & segSNR (dB) & Entropy (kbps) & Tiết kiệm & ViSQOL \\
@@ -38,7 +38,7 @@ $n_q$ & Bitrate (kbps) & SNR (dB) & segSNR (dB) & Entropy (kbps) & Tiết kiệm
 
 \Cref{fig:rd-curve} và \cref{tab:rd} xác nhận ba tính chất lý thuyết:
 \begin{enumerate}
-  \item \textbf{Méo giảm đơn điệu theo số tầng}, đúng như~\cref{eq:rvq-energy}: SNR tăng từ 13,4\,dB lên 34,8\,dB, ViSQOL tăng từ 2,9 lên 4,7 (gần mức trần $\approx 4{,}73$ của chế độ tiếng nói).
+  \item \textbf{Méo giảm đơn điệu theo số tầng}, đúng như~\cref{eq:rvq-energy}: SNR tăng từ 13,4\,dB lên 34,8\,dB, ViSQOL tăng từ 2,9 lên 4,7 (gần mức trần $\approx 4{,}73$ của chế độ tiếng nói). \Cref{fig:wave-example} cho thấy điều này trên dạng sóng.
   \item \textbf{Lợi ích mỗi tầng giảm dần}: tầng 2 thêm 5,8\,dB, nhưng tầng 8 chỉ thêm 1,2\,dB, dù mỗi tầng đều thêm 1 bit/mẫu. Với lượng tử hóa vô hướng ta kỳ vọng $\approx 6$\,dB/bit~\cref{eq:sq-6db}. RVQ tham lam kém dần vì phần dư ở các tầng sau gần như nhiễu trắng, không còn cấu trúc để sổ mã khai thác.
   \item \textbf{Dư địa mã hóa entropy}: entropy thực nghiệm của chỉ số chỉ bằng khoảng 72\,\% bitrate danh định, tức có thể tiết kiệm $\approx 27$--$29\,\%$ bit bằng mã Huffman/số học mà không tăng méo.
 \end{enumerate}
@@ -61,7 +61,7 @@ $n_q$ & Bitrate (kbps) & SNR (dB) & segSNR (dB) & Entropy (kbps) & Tiết kiệm
 
 \section{Trực quan hóa hoạt động của các khối}\label{sec:viz}
 
-Để thấy rõ từng khối làm gì với dữ liệu, chúng tôi trực quan hóa từng bước trên dữ liệu 2D tự sinh và trên giọng nói thật (\texttt{viz\_blocks.m}).
+Để thấy rõ từng khối làm gì với dữ liệu, nhóm trực quan hóa từng bước trên dữ liệu 2D tự sinh và trên giọng nói thật (\texttt{viz\_blocks.m}).
 
 \paragraph{Học codebook bằng k-means.} \Cref{fig:viz-kmeans} cho thấy hai bước luân phiên của \cref{alg:lbg-kmeans}: gán mỗi điểm cho từ mã gần nhất (tạo ô Voronoi), rồi dời từ mã về trọng tâm cụm (mũi tên). MSE giảm từ 0,91 xuống 0,67 ngay sau vòng đầu và hội tụ ở 0,65 sau 18 vòng; vì có 6 từ mã cho 4 cụm, hai cụm thuôn dài bên trái được chia đôi theo trục dài để giảm MSE.
 
@@ -85,7 +85,7 @@ $n_q$ & Bitrate (kbps) & SNR (dB) & segSNR (dB) & Entropy (kbps) & Tiết kiệm
 \caption{Phổ tín hiệu tái tạo với $n_q = 1, 2, 4, 8$ tầng (cùng thang màu). Kết quả tự chạy.}\label{fig:viz-recon-spec}
 \end{figure}
 
-\paragraph{Mức sử dụng codebook.} \Cref{fig:viz-usage} và \cref{tab:perplexity} cho số lượt dùng từng từ mã trên toàn bộ tập kiểm thử (7,75 triệu khung). Mọi từ mã đều được dùng, nhưng perplexity của tầng 1 chỉ 31,5/256: phần lớn khung là im lặng hoặc biên độ nhỏ nên dồn vào ít từ mã. Các tầng sau có perplexity tăng dần tới 118/256 vì phần dư giống nhiễu, phân bố đều hơn. Xu hướng này ngược với codec neural (\cref{fig:dac-entropy}), nơi các tầng sâu dễ có từ mã chết; trong codec neural sẽ đo lại chỉ số này để phát hiện sụp đổ codebook.
+\paragraph{Mức sử dụng codebook.} \Cref{fig:viz-usage} và \cref{tab:perplexity} cho số lượt dùng từng từ mã trên toàn bộ các câu của 8 người nói kiểm thử (7,75 triệu khung; \texttt{results/codebook\_usage.csv}). Mọi từ mã đều được dùng, nhưng perplexity của tầng 1 chỉ 31,5/256: phần lớn khung là im lặng hoặc biên độ nhỏ nên dồn vào ít từ mã. Các tầng sau có perplexity tăng dần tới 118/256 vì phần dư giống nhiễu, phân bố đều hơn. Xu hướng này ngược với codec neural (\cref{fig:dac-entropy}), nơi các tầng sâu dễ có từ mã chết; vì vậy ở codec neural, entropy chỉ số được đo lại để phát hiện sụp đổ codebook (\cref{tab:codec-results,tab:codec-v5}).
 
 \begin{table}[t]
 \centering
@@ -124,7 +124,7 @@ Entropy (bit) & 4,98 & 5,45 & 5,50 & 5,85 & 6,05 & 6,33 & 6,59 & 6,88 \\
 
 \section{Thí nghiệm: sai số RVQ đi qua decoder neural}\label{sec:exp-decoder}
 
-Để kiểm chứng lý thuyết ở \cref{sec:error-prop} trước khi có codec hoàn chỉnh, chúng tôi xây dựng một \emph{codec neural thu nhỏ} trên MATLAB (\texttt{exp\_rvq\_error\_decoder.m}) và đo trực tiếp sai số lượng tử khi đi qua decoder.
+Để kiểm chứng lý thuyết ở \cref{sec:error-prop} trước khi có codec hoàn chỉnh, nhóm xây dựng một \emph{codec neural thu nhỏ} trên MATLAB (\texttt{exp\_rvq\_error\_decoder.m}) và đo trực tiếp sai số lượng tử khi đi qua decoder.
 
 \subsection{Thiết lập}
 
@@ -134,7 +134,7 @@ Entropy (bit) & 4,98 & 5,45 & 5,50 & 5,85 & 6,05 & 6,33 & 6,59 & 6,88 \\
   \item \textbf{Dữ liệu:} LibriSpeech dev-clean, chia theo người nói; 546\,208 khung huấn luyện (300 câu), 30\,916 khung kiểm thử (20 câu, đã bỏ khung im lặng).
   \item \textbf{Ba decoder:} $G_0$ là decoder của autoencoder, chưa từng thấy sai số lượng tử; $G_1$ là $G_0$ tinh chỉnh 8 epoch trên $\hat{\mathbf{z}}$ với quantizer dropout $n_q \sim \mathcal{U}\{1..8\}$; $G_2$ là $G_0$ tinh chỉnh riêng cho $n_q = 1$.
 \end{itemize}
-Đây là mô hình nhỏ tính theo từng khung (không có tích chập theo thời gian), nên SNR tuyệt đối thấp hơn codec thật; mục đích là kiểm tra các \emph{quan hệ} lý thuyết. Các phép đo sẽ được lặp lại trên codec SEANet hoàn chỉnh.
+Đây là mô hình nhỏ tính theo từng khung (không có tích chập theo thời gian), nên SNR tuyệt đối thấp hơn codec thật; mục đích là kiểm tra các \emph{quan hệ} lý thuyết. Trên codec tích chập hoàn chỉnh, nhóm đo lại các đại lượng tương ứng (SQNR latent, trần autoencoder, SNR theo $n_q$) ở \cref{sec:codec-results,sec:codec-v3}.
 
 \subsection{Kết quả}
 
@@ -146,7 +146,7 @@ Entropy (bit) & 4,98 & 5,45 & 5,50 & 5,85 & 6,05 & 6,33 & 6,59 & 6,88 \\
 
 \begin{table}[t]
 \centering
-\caption{Sai số RVQ qua decoder chưa thích nghi $G_0$ (tập kiểm thử). $g$: độ lợi năng lượng của decoder trên sai số; ``tuyến tính'': $g$ tính bằng $\mathbf{J}\mathbf{r}$.}\label{tab:dec-unaware}
+\caption{Sai số RVQ qua decoder chưa thích nghi $G_0$ (tập kiểm thử). $g$: độ lợi năng lượng của decoder trên sai số; ``tuyến tính'': $g$ tính bằng $\mathbf{J}\mathbf{r}$; cột cuối: SNR ra khi thay $\mathbf{r}$ bằng nhiễu Gauss cùng hiệp phương sai. SQNR, SNR, dự đoán tính bằng dB (\texttt{results/dec\_unaware.csv}, \texttt{dec\_linearization.csv}).}\label{tab:dec-unaware}
 \footnotesize
 \begin{tabular}{@{}ccccccccc@{}}
 \toprule
@@ -231,34 +231,34 @@ Các thí nghiệm trên cho bốn kết luận đã dùng khi thiết kế code
 \begin{enumerate}
   \item RVQ trên dạng sóng hoạt động đúng lý thuyết nhưng tốn 16\,kbps mỗi tầng vì phải mã hóa 2000 vector/s. Muốn xuống 0,5--4\,kbps phải giảm tốc độ khung, đó là vai trò của encoder tích chập (giảm 320 lần, còn 50 vector/s).
   \item Độ lợi mỗi tầng RVQ nhỏ hơn 6\,dB và giảm dần, nên số tầng $M$ hợp lý chỉ khoảng 8; tăng thêm tầng tốn bit mà ít cải thiện.
-  \item Chất lượng đầu ra bị chặn trên bởi trần autoencoder: SNR khi bỏ lượng tử. Ở codec thu nhỏ, 8 tầng vẫn kém trần 3,5\,dB. Vì vậy cần báo cáo đồng thời trần này và SNR theo $n_q$.
+  \item Chất lượng đầu ra bị chặn trên bởi trần autoencoder: SNR khi bỏ lượng tử. Ở codec thu nhỏ huấn luyện đầu--cuối, 8 tầng vẫn kém trần 3,5\,dB (\cref{sec:exp-train}). Vì vậy cần báo cáo đồng thời trần này và SNR theo $n_q$.
   \item Huấn luyện đầu--cuối chạy ổn định với STE, EMA và quantizer dropout, nhưng sổ mã có thể sụp đổ ở epoch đầu. Cơ chế hồi sinh mã chết là bắt buộc, và mức sử dụng sổ mã (perplexity) phải được theo dõi suốt quá trình huấn luyện.
 \end{enumerate}
 
 \section{Codec tích chập: huấn luyện trên máy chủ GPU}\label{sec:codec-train-run}
 
-Ba cỡ $C = 16, 32, 64$ được huấn luyện lần lượt trên máy chủ RTX 4060 (8\,GB) bằng \texttt{src/codec/run.sh}, dữ liệu là phần \texttt{train-clean-100} tải về được (4\,483 câu, sau khi loại một tệp FLAC hỏng). C16 và C32 chạy 20\,000 bước; C64 dừng ở 10\,000 bước vì chậm hơn năm lần. Đo trên lô 32 đoạn, $n_q=8$: C16 mất 0,15\,s/bước và 2,3\,GB bộ nhớ GPU, C32 0,23\,s/bước và 3,9\,GB, C64 1,17\,s/bước và 7,4\,GB (sát giới hạn 8\,GB). \Cref{fig:codec-loss} là log huấn luyện, mỗi điểm cách nhau 200 bước.
+Ba cỡ $C = 16, 32, 64$ được huấn luyện lần lượt trên máy chủ RTX 4060 (8\,GB) bằng \texttt{src/codec/run.sh}, dữ liệu là một phần của \texttt{train-clean-100} (4\,483 câu, sau khi loại một tệp FLAC hỏng). Hàm mất mát là~\cref{eq:codec-loss} với trọng số như EnCodec ($\lambda_t = 0{,}1$) nhưng không có discriminator. C16 và C32 chạy 20\,000 bước; C64 dừng ở 10\,000 bước vì chậm hơn năm lần. Đo trên lô 32 đoạn, $n_q=8$ (\texttt{src/codec/prep.py}): C16 mất 0,15\,s/bước và 2,3\,GB bộ nhớ GPU, C32 0,23\,s/bước và 3,9\,GB, C64 1,17\,s/bước và 7,4\,GB (sát giới hạn 8\,GB). \Cref{fig:codec-loss} là log huấn luyện, mỗi điểm cách nhau 200 bước (\texttt{results/codec\_log.csv}).
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=\linewidth]{figures/out/fig_codec_loss.pdf}
-\caption{Ba thành phần của hàm mất mát (\cref{eq:codec-loss}) theo bước huấn luyện. Dao động lớn vì mỗi lô dùng một $n_q$ ngẫu nhiên. $\mathcal{L}_{\mathrm{mel}}$ giảm từ 4--5 xuống khoảng 1 trong 5\,000 bước đầu rồi đi ngang; $\mathcal{L}_{\mathrm{time}}$ không giảm.}\label{fig:codec-loss}
+\caption{Ba thành phần của hàm mất mát \cref{eq:codec-loss} theo bước huấn luyện. Dao động lớn vì mỗi lô dùng một $n_q$ ngẫu nhiên. $\mathcal{L}_{\mathrm{mel}}$ giảm từ 4--5 xuống khoảng 1 trong 5\,000 bước đầu rồi đi ngang; $\mathcal{L}_{\mathrm{time}}$ không giảm.}\label{fig:codec-loss}
 \end{figure}
 
 Hai quan sát quyết định cách đọc mọi kết quả sau:
 \begin{itemize}
-  \item $\mathcal{L}_{\mathrm{mel}}$ giảm nhanh trong 5\,000 bước đầu rồi đi ngang quanh 0,6--1,4 ở cả ba cỡ: mô hình học được đường bao phổ rồi dừng cải thiện.
-  \item $\mathcal{L}_{\mathrm{time}}$ đứng yên quanh 0,08 từ bước 200 đến bước 20\,000, cùng cỡ với biên độ trung bình của chính tín hiệu: đầu ra không tiến gần dạng sóng gốc. Với $\lambda_t = 0{,}1$, số hạng này chỉ đóng góp chưa tới 1\,\% tổng loss.
+  \item $\mathcal{L}_{\mathrm{mel}}$ giảm nhanh trong 5\,000 bước đầu rồi đi ngang ở cả ba cỡ (trung vị sau bước 5\,000 là 0,95--1,23): mô hình học được đường bao phổ rồi dừng cải thiện.
+  \item $\mathcal{L}_{\mathrm{time}}$ đứng yên trong khoảng 0,05--0,11 từ bước 200 đến bước 20\,000: đầu ra không tiến gần dạng sóng gốc, khớp với SNR âm đo ở \cref{sec:codec-results}. Với $\lambda_t = 0{,}1$, số hạng này chỉ đóng góp chưa tới 1\,\% tổng loss.
 \end{itemize}
-$\mathcal{L}_{\mathrm{cmt}}$ tăng dần về cuối (lên 0,5--1,3 ở C16 và C32): latent dịch ra xa sổ mã nhanh hơn EMA kịp theo, dấu hiệu encoder vẫn đang thay đổi chứ chưa hội tụ.
+$\mathcal{L}_{\mathrm{cmt}}$ tăng dần về cuối (trung bình mỗi đoạn 5\,000 bước tăng từ khoảng 0,08 lên 0,84 ở C16 và 0,39 ở C32): latent dịch ra xa sổ mã nhanh hơn EMA kịp theo, dấu hiệu encoder vẫn đang thay đổi chứ chưa hội tụ.
 
 \section{Codec tích chập: chất lượng theo bitrate}\label{sec:codec-results}
 
-\Cref{tab:codec-results} và \cref{fig:codec-nq} tổng hợp kết quả. ViSQOL (chế độ thoại) đo trên 3 câu mỗi mô hình (các tệp wav mẫu do \texttt{eval\_snqr.py} ghi lại); để có mốc, cùng ba câu đó cộng nhiễu trắng ở SNR biết trước cho ViSQOL 1,41 (0\,dB), 2,38 (10\,dB), 3,33 (20\,dB) và 4,07 (30\,dB).
+\Cref{tab:codec-results} và \cref{fig:codec-nq} tổng hợp kết quả. SNR, SQNR latent và entropy đo trên 200 câu \texttt{test-clean} lấy đều theo danh sách tệp (\texttt{src/codec/eval\_snqr.py}). ViSQOL (chế độ thoại) đo trên 3 câu đầu của 200 câu đó (các tệp wav mẫu do \texttt{eval\_snqr.py} ghi lại, dùng chung cho mọi mô hình); để có mốc, cùng ba câu đó cộng nhiễu trắng ở SNR biết trước cho ViSQOL 1,41 (0\,dB), 2,38 (10\,dB), 3,33 (20\,dB) và 4,07 (30\,dB).
 
 \begin{table}[h]
 \centering
-\caption{Codec tích chập trên \texttt{test-clean}: SNR dạng sóng và SQNR latent trung bình trên 200 câu, entropy chỉ số của tầng $n_q$, ViSQOL trung bình 3 câu. $n_q=0$: không lượng tử.}\label{tab:codec-results}
+\caption{Codec tích chập trên \texttt{test-clean}: SNR dạng sóng và SQNR latent trung bình trên 200 câu, entropy chỉ số của tầng $n_q$ (\texttt{results/snqr.csv}); ViSQOL trung bình 3 câu (\texttt{results/codec\_visqol\_mean.csv}). $n_q=0$: không lượng tử.}\label{tab:codec-results}
 \begin{tabular}{@{}llrrrrrr@{}}
 \toprule
 & $n_q$ & 0 & 1 & 2 & 4 & 8 & 16 \\
@@ -291,18 +291,18 @@ $\mathcal{L}_{\mathrm{cmt}}$ tăng dần về cuối (lên 0,5--1,3 ở C16 và 
 Kết quả cho thấy một tách bạch rõ giữa hai nửa của codec:
 \begin{itemize}
   \item \textbf{RVQ làm đúng việc của nó.} SQNR latent tăng đều theo $n_q$ với độ lợi mỗi tầng giảm dần, đúng dạng đã thấy ở \cref{sec:rvq-classic}: từ 34,7 lên 42,5\,dB (C16) và từ 39,1 lên 53,1\,dB (C32) khi đi từ 1 lên 16 tầng. Sổ mã không sụp đổ hoàn toàn: entropy trung bình mỗi tầng 3,0 bit (C16), 6,3 bit (C32) và 8,1 bit (C64) trên 10 bit, tức bitrate hiệu dụng của 16 tầng là 2,4 / 5,1 / 6,5\,kbps thay vì 8\,kbps danh định.
-  \item \textbf{Encoder--decoder chưa tái tạo được tín hiệu.} Ngay cả khi bỏ lượng tử ($n_q = 0$), SNR vẫn âm ($-2{,}4$ đến $-3{,}2$\,dB) và SI-SNR khoảng $-30$\,dB, tức đầu ra gần như không tương quan với dạng sóng gốc dù năng lượng xấp xỉ đúng. ViSQOL chỉ đạt 1,2--1,8, dưới cả mốc cộng nhiễu trắng 10\,dB (2,38). Vì trần này đã thấp, thêm tầng RVQ gần như không đổi chất lượng: sai số lượng tử nhỏ hơn sai số của mạng vài chục dB.
+  \item \textbf{Encoder--decoder chưa tái tạo được tín hiệu.} Ngay cả khi bỏ lượng tử ($n_q = 0$), SNR vẫn âm ($-2{,}4$ đến $-3{,}2$\,dB) và SI-SNR khoảng $-30$\,dB, tức đầu ra gần như không tương quan với dạng sóng gốc dù năng lượng xấp xỉ đúng. ViSQOL chỉ đạt 1,1--1,8, dưới cả mốc cộng nhiễu trắng 10\,dB (2,38). Vì trần này đã thấp, thêm tầng RVQ gần như không đổi chất lượng: sai số lượng tử nhỏ hơn sai số của mạng vài chục dB.
 \end{itemize}
 
 \section{Codec tích chập: chẩn đoán}\label{sec:codec-discussion}
 
-Nguyên nhân chính nằm ở hàm mất mát chứ không ở RVQ. $\mathcal{L}_{\mathrm{mel}}$ chỉ so độ lớn phổ nên bất biến với pha: mọi tín hiệu có cùng phổ mel đều cho cùng loss, kể cả tín hiệu có pha ngẫu nhiên. EnCodec dùng $\lambda_t = 0{,}1$ vì đã có bộ phân biệt (discriminator) và feature matching loss (\cref{eq:loss-fm}) ép đầu ra nghe tự nhiên; bỏ phần đối kháng mà giữ nguyên trọng số thì gần như không còn gì ràng buộc dạng sóng, và \cref{fig:codec-loss} cho thấy đúng như vậy: $\mathcal{L}_{\mathrm{time}}$ không giảm. Hai yếu tố phụ làm kết quả kém hơn nữa: (i) mô hình chỉ chạy 10\,000--20\,000 bước trên khoảng 4\,500 câu, so với hàng trăm nghìn bước của EnCodec; (ii) LSTM học trên đoạn 1\,s nhưng khi đánh giá phải chạy trên cả câu dài từ vài giây đến hơn 30\,s.
+Nguyên nhân chính nằm ở hàm mất mát chứ không ở RVQ. $\mathcal{L}_{\mathrm{mel}}$ chỉ so độ lớn phổ nên bất biến với pha: mọi tín hiệu có cùng phổ mel đều cho cùng loss, kể cả tín hiệu có pha ngẫu nhiên. EnCodec dùng $\lambda_t = 0{,}1$ vì đã có bộ phân biệt (discriminator) và feature matching loss \cref{eq:loss-fm} ép đầu ra nghe tự nhiên; bỏ phần đối kháng mà giữ nguyên trọng số thì gần như không còn gì ràng buộc dạng sóng, và \cref{fig:codec-loss} cho thấy đúng như vậy: $\mathcal{L}_{\mathrm{time}}$ không giảm. Hai yếu tố phụ làm kết quả kém hơn nữa: (i) mô hình chỉ chạy 10\,000--20\,000 bước trên khoảng 4\,500 câu, so với hàng trăm nghìn bước của EnCodec; (ii) LSTM học trên đoạn 1\,s nhưng khi đánh giá phải chạy trên cả câu dài từ vài giây đến hơn 30\,s.
 
 So với dự đoán của \cref{sec:rvq-classic}, phần RVQ khớp định tính: độ lợi mỗi tầng giảm dần và tầng đầu đã cho SQNR latent hơn 20\,dB. Điểm mới là thứ tự quan trọng đảo ngược: ở codec thu nhỏ, lỗi lượng tử và lỗi autoencoder cùng cỡ, còn ở đây lỗi autoencoder lấn át hoàn toàn, nên mọi cải tiến phía RVQ (thêm tầng, sổ mã lớn hơn) đều không có tác dụng cho tới khi encoder--decoder học được dạng sóng.
 
 \subsection{Thử nghiệm tăng trọng số miền thời gian}\label{sec:codec-lt10}
 
-Cách sửa trực tiếp nhất là tăng $\lambda_t$ từ 0,1 lên 10 (C16, huấn luyện từ đầu). Kết quả còn tệ hơn: mô hình sụp về im lặng, SNR $\approx 0$\,dB và SI-SNR $\approx -55$\,dB ở mọi $n_q$ (\texttt{results/snqr\_lt10.csv}). Đầu ra bằng 0 là cực tiểu cục bộ dễ đạt của $\mathcal{L}_{\mathrm{time}}$ khi encoder và sổ mã còn ngẫu nhiên.
+Cách sửa trực tiếp nhất là tăng $\lambda_t$ từ 0,1 lên 10 (C16, huấn luyện từ đầu). Kết quả còn tệ hơn: mô hình sụp về im lặng, SNR $\approx 0$\,dB và SI-SNR $\approx -55$\,dB ở mọi $n_q$ trên 50 câu \texttt{test-clean} (\texttt{results/snqr\_lt10.csv}). Đầu ra bằng 0 là cực tiểu cục bộ dễ đạt của $\mathcal{L}_{\mathrm{time}}$ khi encoder và sổ mã còn ngẫu nhiên.
 
 \subsection{Chẩn đoán từng thành phần}\label{sec:codec-diag}
 
@@ -310,8 +310,9 @@ Cách sửa trực tiếp nhất là tăng $\lambda_t$ từ 0,1 lên 10 (C16, hu
 
 \begin{table}[h]
 \centering
-\caption{Chẩn đoán autoencoder C16 không RVQ, 3\,000 bước trên \texttt{train-clean-100}, đo trên \texttt{test-clean}; SNR tính bằng dB (\texttt{results/codec\_fix\_diag.csv}).}\label{tab:codec-diag}
+\caption[Chẩn đoán autoencoder C16 không RVQ (3\,000 bước)]{Chẩn đoán autoencoder C16 không RVQ, 3\,000 bước trên \texttt{train-clean-100}, đo trên \texttt{test-clean}; SNR tính bằng dB (\texttt{results/codec\_fix\_diag.csv}).}\label{tab:codec-diag}
 \small
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lllrrrr@{}}
 \toprule
 Lần chạy & Loss & lr & Trễ (mẫu) & Tương quan & SNR thô & SNR sau bù \\
@@ -324,15 +325,15 @@ F3 & L1 + 0,1\,mel & $3\cdot10^{-4}$ & 0 & 0,47 & 2,61 & 2,96 \\
 \end{tabular}
 \end{table}
 
-Khi có $\mathcal{L}_{\mathrm{mel}}$ với trọng số ngang L1 (E1), đầu ra không tương quan với dạng sóng gốc kể cả sau khi bù trễ và dấu; bỏ mel (F1) thì tương quan lên 0,82 và SNR 5,9\,dB ngay sau 3\,000 bước. Thêm lại mel dù chỉ 0,1 (F3) đã kéo SNR xuống một nửa. Thành viên B lặp lại thí nghiệm này độc lập trên \texttt{dev-clean}, CPU, 300 bước, seed cố định (\texttt{results/diag\_local.csv}): cùng thứ tự lấy mẫu, cấu hình L1 + mel cho SNR thô $-0{,}54$\,dB (0,00\,dB sau bù), chỉ L1 cho 0,61\,dB (0,68\,dB sau bù). Xu hướng trùng với máy chủ dù quy mô nhỏ hơn mười lần. Lời giải thích nằm ở chính định nghĩa: $\mathcal{L}_{\mathrm{mel}}$ chỉ dùng $|\mathrm{STFT}|^2$, nên ví dụ $\hat{x} = -x$ cho mel loss bằng 0 trong khi sai số dạng sóng là $2|x[t]|$; không có discriminator, gradient của mel đẩy mô hình về một tín hiệu đúng phổ nhưng pha tùy ý.
+Khi có $\mathcal{L}_{\mathrm{mel}}$ với trọng số ngang L1 (E1), đầu ra không tương quan với dạng sóng gốc kể cả sau khi bù trễ và dấu; bỏ mel (F1) thì tương quan lên 0,82 và SNR 5,9\,dB ngay sau 3\,000 bước. Thêm lại mel dù chỉ với trọng số 0,1 (F3) đã kéo SNR xuống còn 2,6\,dB, chưa bằng một nửa. Thí nghiệm được lặp lại độc lập trên máy cá nhân (\texttt{dev-clean}, CPU, 300 bước, cùng seed và thứ tự lấy mẫu; \texttt{results/diag\_local.csv}): cấu hình L1 + mel cho SNR thô $-0{,}54$\,dB (0,00\,dB sau bù), chỉ L1 cho 0,61\,dB (0,68\,dB sau bù). Xu hướng trùng với kết quả trên máy chủ dù số bước ít hơn mười lần. Lời giải thích nằm ở chính định nghĩa: $\mathcal{L}_{\mathrm{mel}}$ chỉ dùng $|\mathrm{STFT}|^2$, nên ví dụ $\hat{x} = -x$ cho mel loss bằng 0 trong khi sai số dạng sóng là $2|x[t]|$; không có discriminator, gradient của mel đẩy mô hình về một tín hiệu đúng phổ nhưng pha tùy ý.
 
 \subsection{Huấn luyện hai giai đoạn}\label{sec:codec-v3}
 
-Từ chẩn đoán trên, nhóm huấn luyện C16 theo hai giai đoạn (\texttt{src/codec/run\_v3.bat}): (1) học autoencoder chỉ với L1, không RVQ, 3\,000 bước (chính là F1); (2) bật RVQ với quantizer dropout, commitment lấy trung bình theo tầng như EnCodec, $\lambda_t = 1$, $\lambda_f = 0$, thêm 6\,000 bước. Lần huấn luyện từ đầu với RVQ và chỉ L1 trước đó sụp về im lặng giống \cref{sec:codec-lt10}; khởi động từ autoencoder đã học tránh được cực tiểu này. \Cref{tab:codec-v3} so sánh với C16 cũ trên cùng 200 câu.
+Từ chẩn đoán trên, nhóm huấn luyện C16 theo hai giai đoạn (\texttt{src/codec/run\_v3.bat}): (1) học autoencoder chỉ với L1, không RVQ, 3\,000 bước (chính là F1); (2) bật RVQ với quantizer dropout, commitment lấy trung bình theo tầng như EnCodec, $\lambda_t = 1$, $\lambda_f = 0$, thêm 6\,000 bước. Lần huấn luyện từ đầu với RVQ và chỉ L1 trước đó sụp về im lặng giống \cref{sec:codec-lt10}; khởi động từ autoencoder đã học tránh được cực tiểu này. \Cref{tab:codec-v3} so sánh với C16 cũ; C16\_v3a được đo trên 50 câu \texttt{test-clean} lấy đều theo người nói (C16 cũ: 200 câu), nên chỉ nên so sánh xu hướng, không so từng phần mười dB.
 
 \begin{table}[h]
 \centering
-\caption{C16 huấn luyện hai giai đoạn (C16\_v3a, 9\,000 bước) trên 200 câu \texttt{test-clean} (\texttt{results/snqr\_v3.csv}); ViSQOL trung bình 3 câu (\texttt{results/eval\_codec\_mean.csv}).}\label{tab:codec-v3}
+\caption{C16 huấn luyện hai giai đoạn (C16\_v3a, 9\,000 bước): SNR, SI-SNR, SQNR, entropy trên 50 câu \texttt{test-clean} (\texttt{results/snqr\_v3.csv}); ViSQOL trung bình 3 câu (\texttt{results/eval\_codec\_mean.csv}). Hàng cuối: C16 cũ trên 200 câu (\texttt{results/snqr.csv}).}\label{tab:codec-v3}
 \begin{tabular}{@{}llrrrrrr@{}}
 \toprule
 & $n_q$ & 0 & 1 & 2 & 4 & 8 & 16 \\
@@ -355,20 +356,125 @@ Ba thay đổi định tính so với \cref{tab:codec-results}:
   \item \textbf{SQNR latent thấp hơn nhiều} (3,8--17,2\,dB so với 35--53\,dB): latent giờ mang thông tin thật nên khó lượng tử hơn, còn latent của mô hình cũ gần như suy biến. Ở 16 tầng SNR đầu ra 6,66\,dB đã sát trần autoencoder 6,81\,dB, khớp \cref{eq:snr-combine-full}.
   \item \textbf{Sổ mã được dùng gần hết:} entropy 8,2--9,4 bit trên 10 bit, so với 3,0 bit của C16 cũ, nên bitrate hiệu dụng gần bitrate danh định.
 \end{itemize}
-Giới hạn còn lại là trần autoencoder chỉ 6,8\,dB và ViSQOL 2,05 ở 8\,kbps: đầu ra vẫn rõ nhiễu, chưa đạt chất lượng của EnCodec. Huấn luyện tiếp tới 30\,000 bước (C16\_v4, \texttt{src/codec/run\_v4.bat}) chỉ cải thiện ít: ViSQOL ở 0,5 / 2 / 8\,kbps lên 1,63 / 1,97 / 2,08 (\texttt{results/eval\_codec\_mean.csv}), tức đã gần bão hòa với $C = 16$. Cùng công thức với $C = 32$ (C32\_v4: 3\,000 bước autoencoder rồi RVQ tới 20\,000 bước) cho kết quả tốt nhất ở phần này: trên 50 câu \texttt{test-clean}, SNR 2,49 / 5,46 / 7,21\,dB và SI-SNR $-1{,}78$ / 3,42 / 5,72\,dB ở 0,5 / 2 / 8\,kbps, trần autoencoder 7,36\,dB (\texttt{results/snqr\_v4.csv}). Trang demo \texttt{results/demo/demo\_v3a.html} (\texttt{src/codec/demo\_page.py}) cho nghe âm gốc, chuỗi chỉ số RVQ đã truyền và âm giải mã ở 0,5--8\,kbps.
-\section{Giao thức đánh giá chung}\label{sec:eval-protocol}
+Giới hạn còn lại là trần autoencoder chỉ 6,8\,dB và ViSQOL 2,05 ở 8\,kbps: đầu ra vẫn rõ nhiễu, chưa đạt chất lượng của EnCodec. Huấn luyện tiếp tới 30\,000 bước (C16\_v4, \texttt{src/codec/run\_v4.bat}) chỉ cải thiện ít: ViSQOL ở 0,5 / 2 / 8\,kbps lên 1,63 / 1,97 / 2,08 (\texttt{results/eval\_codec\_mean.csv}), tức đã gần bão hòa với $C = 16$. Cùng công thức với $C = 32$ (C32\_v4: 3\,000 bước autoencoder rồi RVQ tới 20\,000 bước) cho SNR 2,55 / 5,58 / 7,33\,dB và SI-SNR $-1{,}59$ / 3,66 / 5,94\,dB ở 0,5 / 2 / 8\,kbps trên 200 câu \texttt{test-clean}, trần autoencoder 7,47\,dB (\cref{tab:codec-v5}). Trang demo \texttt{results/demo/demo\_v3a.html} (\texttt{src/codec/demo\_page.py}) cho nghe âm gốc, chuỗi chỉ số RVQ đã truyền và âm giải mã ở 0,5--8\,kbps.
 
-Phần này đặt ra một giao thức đo chung cho mọi phương pháp trong đề tài: codec neural (\cref{sec:codec-design}), RVQ cổ điển trên dạng sóng (\cref{sec:rvq-classic}) và các codec kinh điển. Mọi con số đều do cùng một hàm đo sinh ra, trên cùng tập kiểm thử, để các so sánh là công bằng.
+\subsection{Huấn luyện dài hơn trên đủ dữ liệu}\label{sec:codec-v5}
 
+Các lần chạy v3/v4 chỉ dùng 4\,483 câu do bản tải \texttt{train-clean-100} bị dở. Hai lần chạy cuối dùng đủ khoảng 28\,500 câu và tiếp tục C32\_v4 từ bước 20\,000 với cùng công thức (L1, commitment trung bình theo tầng, quantizer dropout, Adam $\mathrm{lr} = 3\cdot10^{-4}$ cố định).
 
 \begin{itemize}
-  \item \textbf{Tập kiểm thử:} các câu của những người nói \emph{không} có trong tập huấn luyện (LibriSpeech \texttt{test-clean}, hoặc phần người nói giữ lại của \texttt{dev-clean} như ở \cref{sec:rvq-classic}), 16\,kHz, đơn kênh. Không chuẩn hóa mức âm từng câu, để sai số được tính trên mức âm thật.
-  \item \textbf{Căn thời gian:} codec tích chập có độ trễ do đệm; tín hiệu tái tạo được căn với tín hiệu gốc bằng đỉnh tương quan chéo trước khi đo, và cắt về cùng độ dài.
-  \item \textbf{Chỉ số dạng sóng:} SNR (\cref{eq:snr}) và segSNR (\cref{eq:segsnr}, khung 20\,ms, giới hạn $[-10,35]$\,dB).
-  \item \textbf{Chỉ số cảm nhận:} ViSQOL chế độ tiếng nói~\cite{chinen2020visqol} (hàm \texttt{visqol} của Audio Toolbox), thang MOS-LQO 1--5. Vì codec neural tối ưu phổ và mel chứ không bám pha, ViSQOL là chỉ số chính ở bitrate thấp; SNR có thể thấp trong khi âm nghe vẫn tốt.
-  \item \textbf{Chỉ số bitrate và sổ mã:} bitrate danh định, entropy chỉ số $H_m$ (\cref{eq:codebook-entropy}), bitrate hiệu dụng (\cref{eq:effective-bitrate}) và perplexity (\cref{eq:perplexity}) của từng tầng.
+  \item \textbf{C32\_v5, tới 100\,000 bước} (\texttt{src/codec/run\_v5.bat}): loss giảm đến khoảng bước 50\,000 rồi dao động mạnh từ khoảng bước 55\,000, và từ khoảng bước 85\,000 commitment loss rơi xuống cỡ $10^{-3}$--$10^{-4}$, tức encoder đã ra latent gần như hằng. Checkpoint cuối sụp về im lặng như \cref{sec:codec-lt10}: SNR $\approx 0$\,dB, SI-SNR $\approx -54{,}5$\,dB ở mọi $n_q$ (\texttt{results/\allowbreak train\_C32\_v5\_100k.log}, \texttt{results/\allowbreak snqr\_v5\_100k.csv}). Nguyên nhân hợp lý nhất là tốc độ học cố định quá lớn khi mô hình đã gần hội tụ; EnCodec và DAC đều giảm dần tốc độ học.
+  \item \textbf{C32\_v5b, dừng ở 40\,000 bước} (\texttt{src/codec/run\_v5b.bat}): chạy lại từ C32\_v4 nhưng dừng trong vùng loss còn giảm đều. Đây là mô hình tốt nhất của đề tài (\cref{tab:codec-v5,fig:codec-v5}).
 \end{itemize}
-Mỗi chỉ số báo cáo giá trị trung bình trên tập kiểm thử kèm độ lệch chuẩn giữa các câu.
+
+\begin{table}[h]
+\centering
+\caption{C32 trước và sau khi huấn luyện thêm trên đủ dữ liệu, cùng 200 câu \texttt{test-clean}; SNR, SI-SNR, SQNR tính bằng dB (\texttt{results/snqr\_v5\_100k.csv}, khối đầu, cho C32\_v4; \texttt{results/snqr\_v5b.csv} cho C32\_v5b).}\label{tab:codec-v5}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+& $n_q$ & 0 & 1 & 2 & 4 & 8 & 16 \\
+& kbps & -- & 0,5 & 1 & 2 & 4 & 8 \\
+\midrule
+\multirow{2}{*}{C32\_v4 (20k)} & SNR & 7,47 & 2,55 & 4,05 & 5,58 & 6,74 & 7,33 \\
+ & SI-SNR & 6,14 & $-1{,}59$ & 1,33 & 3,66 & 5,20 & 5,94 \\
+\midrule
+\multirow{4}{*}{C32\_v5b (40k)} & SNR & 7,85 & 2,61 & 4,23 & 5,84 & 7,01 & 7,67 \\
+ & SI-SNR & 6,61 & $-1{,}60$ & 1,60 & 4,06 & 5,59 & 6,39 \\
+ & SQNR latent & -- & 15,9 & 18,1 & 21,0 & 25,0 & 30,7 \\
+ & $H_{n_q}$ (bit) & -- & 7,87 & 8,44 & 9,22 & 9,42 & 9,26 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/out/fig_codec_v5.pdf}
+\caption{SNR và SI-SNR theo số tầng của các codec tích chập đã sửa huấn luyện, 200 câu \texttt{test-clean}; điểm rời ở cột ``AE'' là trần autoencoder ($n_q = 0$, không lượng tử). Tự vẽ từ \texttt{results/snqr\_v4\_c16.csv}, \texttt{snqr\_v5\_100k.csv}, \texttt{snqr\_v5b.csv}.}\label{fig:codec-v5}
+\end{figure}
+
+Thêm dữ liệu và gấp đôi số bước nâng trần autoencoder từ 7,47 lên 7,85\,dB và SI-SNR ở 8\,kbps thêm 0,44\,dB; lợi ích tập trung ở bitrate cao (SNR +0,26--0,33\,dB, SI-SNR +0,39--0,44\,dB từ 2\,kbps trở lên), còn ở 0,5\,kbps gần như không đổi (SNR +0,06\,dB). SQNR latent của C32\_v5b cao hơn hẳn C32\_v4 (15,9 so với 8,7\,dB ở một tầng), nghĩa là latent đã gọn hơn và dễ lượng tử hơn, nhưng giới hạn chính vẫn là trần autoencoder: ở 16 tầng SNR chỉ còn kém trần 0,2\,dB. Về cảm nhận, ViSQOL trên 3 câu của giao thức chung (\cref{sec:eval-results}) gần như không đổi: 1,75 / 2,00 / 2,15 ở 0,5 / 2 / 8\,kbps so với 1,78 / 2,06 / 2,21 của C32\_v4, chênh lệch nằm trong độ lệch chuẩn giữa các câu (0,03--0,11) (\texttt{results/eval\_codec\_mean.csv}). Huấn luyện chỉ bằng L1 cải thiện được sai số dạng sóng nhưng không đẩy được chất lượng cảm nhận qua mức khoảng 2,2; muốn hơn phải thêm thành phần cảm nhận (mel có bù pha hoặc đối kháng). \Cref{sec:codec-demo} dùng mô hình này để minh họa toàn bộ quá trình mã hóa và giải mã một câu.
+
+\subsection{Demo mã hóa -- giải mã một câu}\label{sec:codec-demo}
+
+Phần này chạy codec C32\_v5b trên một câu cụ thể để thấy mạng mã hóa làm gì với tín hiệu: câu \texttt{2830-3980-0001} của \texttt{test-clean} (người nói không có trong tập huấn luyện), dài 3,94\,s, chuẩn hóa đỉnh về 0,9 như khi đánh giá ở \cref{tab:codec-v5}. Toàn bộ số liệu và hình do \texttt{src/codec/demo\_page.py --dump} (chạy trên máy chủ) và \texttt{src/codec/plot\_demo.m} sinh ra, lưu ở \texttt{results/demo/v5b/}; trang \texttt{results/demo/demo\_v5b.html} cho nghe trực tiếp âm gốc và âm giải mã.
+
+\paragraph{Bên phát.} Encoder biến 63\,120 mẫu thành 198 vector latent 128 chiều (50 vector/s, bước nhảy 320 mẫu). Với mỗi vector, 16 tầng RVQ lần lượt chọn từ mã gần nhất với phần dư còn lại và chỉ ghi lại \emph{chỉ số} 10 bit của từ mã đó ($K = 1024$). \Cref{tab:demo-idx} là các chỉ số của 6 khung đầu ở 4 tầng đầu, đúng như chúng được truyền đi ở 2\,kbps; \cref{fig:demo-idx} là toàn bộ ma trận chỉ số $16 \times 198$.
+
+\begin{table}[h]
+\centering
+\caption{Chỉ số RVQ của 6 khung đầu, 4 tầng đầu (thập phân / nhị phân 10 bit). Ở 2\,kbps, mỗi khung truyền đúng 4 chỉ số này, tức 40 bit (\texttt{results/demo/v5b/idx.csv}).}\label{tab:demo-idx}
+\small
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Tầng & Khung 0 & Khung 1 & Khung 2 & Khung 3 & Khung 4 & Khung 5 \\
+\midrule
+1 & 370 & 362 & 362 & 459 & 862 & 207 \\
+  & \texttt{0101110010} & \texttt{0101101010} & \texttt{0101101010} & \texttt{0111001011} & \texttt{1101011110} & \texttt{0011001111} \\
+2 & 422 & 153 & 273 & 285 & 745 & 745 \\
+  & \texttt{0110100110} & \texttt{0010011001} & \texttt{0100010001} & \texttt{0100011101} & \texttt{1011101001} & \texttt{1011101001} \\
+3 & 29 & 211 & 667 & 408 & 910 & 29 \\
+  & \texttt{0000011101} & \texttt{0011010011} & \texttt{1010011011} & \texttt{0110011000} & \texttt{1110001110} & \texttt{0000011101} \\
+4 & 374 & 437 & 435 & 426 & 798 & 68 \\
+  & \texttt{0101110110} & \texttt{0110110101} & \texttt{0110110011} & \texttt{0110101010} & \texttt{1100011110} & \texttt{0001000100} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/demo/demo_idx.pdf}
+\caption{Ma trận chỉ số RVQ của câu demo: hàng là tầng, cột là khung (\texttt{results/demo/v5b/idx.csv}, vẽ bằng \texttt{plot\_demo.m}).}\label{fig:demo-idx}
+\end{figure}
+
+Ma trận chỉ số trông như nhiễu, và đó là điều mong muốn: chỉ số chỉ là nhãn, hai chỉ số gần nhau không có nghĩa là hai từ mã gần nhau, và sổ mã được dùng gần đều (entropy trung bình 16 tầng là 9,2 bit trên 10 bit trên 200 câu, \texttt{results/snqr\_v5b.csv}). Chính vì phân bố gần đều nên mã hóa entropy riêng từng tầng chỉ tiết kiệm được khoảng 8\,\% bitrate.
+
+\paragraph{Bên thu.} Bên thu chỉ có chuỗi chỉ số và một bản sao sổ mã. Nó tra từ mã, cộng dồn $n_q$ tầng đầu thành $\hat{\mathbf{z}}$ rồi chạy decoder. Cùng một chuỗi bit, bên thu có thể dừng ở bất kỳ $n_q$ nào (\cref{tab:demo-snr}).
+
+\begin{table}[h]
+\centering
+\caption{Câu demo giải mã ở các bitrate (\texttt{results/demo/v5b/snr.csv}). Âm gốc PCM 16 bit, 16\,kHz là 256\,kbps.}\label{tab:demo-snr}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$n_q$ & Bitrate (kbps) & Số bit cho cả câu & Tỉ số nén so với PCM & SNR (dB) \\
+\midrule
+1 & 0,5 & 1\,980 & 512$\times$ & 3,28 \\
+2 & 1 & 3\,960 & 256$\times$ & 5,70 \\
+4 & 2 & 7\,920 & 128$\times$ & 8,00 \\
+8 & 4 & 15\,840 & 64$\times$ & 9,96 \\
+16 & 8 & 31\,680 & 32$\times$ & 11,35 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+SNR của câu này cao hơn trung bình 200 câu (\cref{tab:codec-v5}); SNR từng câu dao động khá nhiều quanh giá trị trung bình. \Cref{fig:demo-wave} so sánh dạng sóng. Ở 0,5\,kbps đầu ra đã đúng chu kỳ cao độ nhưng biên độ chỉ khoảng một nửa và lệch pha; ở 2\,kbps hình dạng từng chu kỳ đã khớp, chỉ còn trễ pha nhỏ; ở 8\,kbps đường giải mã gần như trùng đường gốc. Sai số ở 8\,kbps (đỏ, hình trên) tập trung ở các đoạn hữu thanh có năng lượng lớn.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/demo/demo_wave.pdf}
+\caption{Dạng sóng câu demo. Trên: tín hiệu gốc và sai số ở 8\,kbps. Dưới: đoạn 40\,ms quanh chỗ năng lượng lớn nhất, gốc và giải mã ở 0,5 / 2 / 8\,kbps (\texttt{results/demo/v5b/*.wav}).}\label{fig:demo-wave}
+\end{figure}
+
+\Cref{fig:demo-spec} cho thấy giới hạn của mô hình rõ hơn SNR. Các hài dưới khoảng 2\,kHz, nơi tập trung phần lớn năng lượng giọng nói, được giữ lại và rõ dần khi tăng bitrate. Nhưng năng lượng trên khoảng 3\,kHz, gồm các âm xát (vùng cao tần mạnh quanh 0,5\,s và 1,45\,s trong phổ gốc), gần như mất hết, kể cả ở 8\,kbps. Đây là hiệu ứng làm mượt của decoder tối ưu theo sai số bình phương (\cref{sec:exp-decoder}): phần cao tần ít năng lượng và khó đoán nên mạng trả về giá trị trung bình gần 0. Kết quả là âm giải mã nghe nghẹt, giải thích vì sao ViSQOL dừng ở khoảng 2,2 dù SNR tăng. Ngoài ra có các vạch ngang mờ ở bội của 2\,kHz, nhiều khả năng là nhiễu kiểu ``bàn cờ'' của tích chập chuyển vị trong decoder (tầng tăng mẫu 4 lần, đưa tần số lấy mẫu nội bộ từ 2\,kHz lên 8\,kHz). Cả hai lỗi đều là lý do EnCodec dùng thêm mel loss và discriminator.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/demo/demo_spec.pdf}
+\caption{Phổ thời gian--tần số của câu demo: gốc và giải mã ở 0,5 / 2 / 8\,kbps (cửa sổ Hann 32\,ms, chồng 75\,\%).}\label{fig:demo-spec}
+\end{figure}
+
+\section{Giao thức đánh giá chung}\label{sec:eval-protocol}
+
+Các mục trên đánh giá từng mô hình bằng công cụ đo riêng của nó (MATLAB cho RVQ cổ điển và codec thu nhỏ, \texttt{eval\_snqr.py} cho codec tích chập). Để đặt codec tích chập cạnh RVQ cổ điển và các codec kinh điển, phần còn lại của chương dùng một giao thức đo chung: mô tả giao thức (mục này), các phương pháp so sánh (\cref{sec:eval-baselines}) và thiết kế ablation (\cref{sec:eval-ablation}), rồi đến kết quả (\cref{sec:eval-results,sec:eval-ablation-results}). Mọi con số ở các mục sau đều do cùng một hàm đo sinh ra, trên cùng nhóm câu kiểm thử, để các so sánh là công bằng.
+
+\begin{itemize}
+  \item \textbf{Tập kiểm thử:} các câu của những người nói \emph{không} có trong tập huấn luyện (LibriSpeech \texttt{test-clean}, hoặc phần người nói giữ lại của \texttt{dev-clean} như ở \cref{sec:rvq-classic}), 16\,kHz, đơn kênh. Hàm đo không chuẩn hóa lại mức âm, để sai số được tính trên mức âm của tín hiệu tham chiếu (với codec tích chập, tham chiếu là câu đã chuẩn hóa đỉnh về 0,9 trước khi mã hóa).
+  \item \textbf{Căn thời gian:} codec tích chập có độ trễ do đệm; tín hiệu tái tạo được căn với tín hiệu gốc bằng đỉnh tương quan chéo trước khi đo, và cắt về cùng độ dài.
+  \item \textbf{Chỉ số dạng sóng:} SNR \cref{eq:snr} và segSNR \cref{eq:segsnr} (khung 20\,ms, giới hạn $[-10,35]$\,dB).
+  \item \textbf{Chỉ số cảm nhận:} ViSQOL chế độ tiếng nói~\cite{chinen2020visqol} (hàm \texttt{visqol} của Audio Toolbox), thang MOS-LQO 1--5. Các codec neural như EnCodec tối ưu phổ mel và loss đối kháng chứ không bám pha, nên ở bitrate thấp SNR có thể thấp trong khi âm nghe vẫn tốt; vì vậy ViSQOL là chỉ số chính ở bitrate thấp.
+  \item \textbf{Chỉ số bitrate và sổ mã:} bitrate danh định, entropy chỉ số $H_m$ \cref{eq:codebook-entropy}, bitrate hiệu dụng \cref{eq:effective-bitrate} và perplexity \cref{eq:perplexity} của từng tầng.
+\end{itemize}
+Mỗi chỉ số báo cáo giá trị trung bình trên các câu kiểm thử; độ lệch chuẩn giữa các câu được lưu cùng trong các tệp CSV kết quả.
 
 \section{Phương pháp so sánh}\label{sec:eval-baselines}
 
@@ -396,7 +502,7 @@ PCM, $\mu$-law và ADPCM được cài lại trên MATLAB để cùng đi qua h�
 
 \section{Thiết kế ablation}\label{sec:eval-ablation}
 
-Ablation dùng codec thu nhỏ (\texttt{exp\_train\_steps.m}) vì mỗi lần chạy chỉ mất vài chục phút, và chỉ đổi \emph{một} tham số mỗi lần so với cấu hình gốc của \cref{sec:exp-train}. \Cref{tab:eval-ablation} nêu câu hỏi mỗi thí nghiệm cần trả lời.
+Ablation dùng codec thu nhỏ (\texttt{exp\_train\_steps.m}) vì mỗi lần chạy chỉ mất vài phút trên GPU, và chỉ đổi \emph{một} tham số mỗi lần so với cấu hình gốc của \cref{sec:exp-train}. \Cref{tab:eval-ablation} nêu câu hỏi mỗi thí nghiệm cần trả lời.
 
 \begin{table}[h]
 \centering
@@ -413,10 +519,9 @@ Ngưỡng mã chết & 0; \textbf{0,05}; 0,5 & Ảnh hưởng tới perplexity v
 \end{tabular}
 \end{table}
 
-% ---------------- Phần của thành viên C ----------------
 \section{Kết quả so sánh}\label{sec:eval-results}
 
-Hàm đo chung \texttt{src/eval/evaluate\_codec.m} (SNR, segSNR, ViSQOL, căn trễ bằng tương quan chéo trong $\pm 50$\,ms) được kiểm thử trên các trường hợp biết trước đáp án (\texttt{test\_evaluate.m}, 6/6 đạt): tín hiệu giống hệt cho SNR $=\infty$, nhiễu trắng 0--30\,dB đo đúng trong $\pm 0{,}1$\,dB, trễ $+37$ và $-25$ mẫu được bù chính xác. Các codec kinh điển được đo trên 10 câu \texttt{test-clean} của 8 người nói, trong đó có 3 câu dùng cho codec tích chập; sổ mã của RVQ dạng sóng học trên người nói của \texttt{dev-clean} (\texttt{src/eval/eval\_baselines.m}). G.722 và codec MLP thu nhỏ ở \cref{tab:eval-baselines} không được đo lại trong phần này. \Cref{fig:eval-visqol} và \cref{tab:eval-results} tổng hợp.
+Hàm đo chung \texttt{src/eval/evaluate\_codec.m} (SNR, segSNR, ViSQOL, căn trễ bằng tương quan chéo trong $\pm 50$\,ms) được kiểm thử trên các trường hợp biết trước đáp án (\texttt{test\_evaluate.m}, 6/6 đạt): tín hiệu giống hệt cho SNR $=\infty$, nhiễu trắng 0--30\,dB đo đúng trong $\pm 0{,}1$\,dB, trễ $+37$ và $-25$ mẫu được bù chính xác. Các codec kinh điển được đo trên 10 câu \texttt{test-clean} của 8 người nói, trong đó có 3 câu dùng cho codec tích chập; sổ mã của RVQ dạng sóng học trên người nói của \texttt{dev-clean} (\texttt{src/eval/eval\_baselines.m}). G.722 và codec MLP thu nhỏ ở \cref{tab:eval-baselines} không được đo lại trong phần này. \Cref{fig:eval-visqol} và \cref{tab:eval-results} tổng hợp. Vì chỉ có 3 câu, SNR của codec tích chập ở đây cao hơn trung bình 200 câu (ví dụ C32\_v5b ở 8\,kbps: 9,05 so với 7,67\,dB ở \cref{tab:codec-v5}); bảng này chỉ dùng để so sánh giữa các phương pháp trên cùng câu.
 
 \begin{figure}[h]
 \centering
@@ -426,13 +531,15 @@ Hàm đo chung \texttt{src/eval/evaluate\_codec.m} (SNR, segSNR, ViSQOL, căn tr
 
 \begin{table}[h]
 \centering
-\caption{Một số điểm hoạt động, trung bình trên các câu \texttt{test-clean}. Nguồn: \texttt{eval\_baselines\_mean.csv} và \texttt{eval\_codec\_mean.csv} trong \texttt{results/}.}\label{tab:eval-results}
+\caption{Một số điểm hoạt động trên \texttt{test-clean}: codec tích chập trung bình 3 câu, các phương pháp khác trung bình 10 câu. Nguồn: \texttt{eval\_baselines\_mean.csv} và \texttt{eval\_codec\_mean.csv} trong \texttt{results/}.}\label{tab:eval-results}
 \begin{tabular}{@{}lrrrr@{}}
 \toprule
 Phương pháp & kbps & SNR (dB) & segSNR (dB) & ViSQOL \\
 \midrule
 Codec tích chập C16\_v3a, $n_q = 4$ & 2 & 5,66 & 3,72 & 1,84 \\
 Codec tích chập C16\_v3a, $n_q = 16$ & 8 & 8,31 & 6,77 & 2,05 \\
+Codec tích chập C32\_v5b, $n_q = 4$ & 2 & 6,70 & 4,98 & 2,00 \\
+Codec tích chập C32\_v5b, $n_q = 16$ & 8 & 9,05 & 7,44 & 2,15 \\
 RVQ dạng sóng, $n_q = 1$ & 16 & 11,1 & 8,0 & 3,09 \\
 ADPCM 2 bit & 32 & 14,6 & 17,6 & 4,19 \\
 RVQ dạng sóng, $n_q = 3$ & 48 & 19,7 & 16,4 & 4,09 \\
@@ -446,7 +553,7 @@ RVQ dạng sóng, $n_q = 8$ & 128 & 34,8 & 28,4 & 4,86 \\
 
 \section{Kết quả ablation}\label{sec:eval-ablation-results}
 
-Ablation chạy hai tham số của \cref{tab:eval-ablation}: $D$ và ngưỡng hồi sinh mã chết, 3 epoch mỗi lần (\texttt{src/eval/ablation\_train.m}, chép từ \texttt{exp\_train\_steps.m}); $\beta$ và $p$ chưa chạy. \Cref{fig:eval-ablation} và \cref{tab:ablation-results} cho kết quả.
+Trong khuôn khổ đề tài, ablation được chạy cho hai tham số của \cref{tab:eval-ablation}: $D$ và ngưỡng hồi sinh mã chết, mỗi lần 3 epoch thay vì 10 epoch để rút ngắn thời gian (\texttt{src/eval/ablation\_train.m}, dựa trên \texttt{exp\_train\_steps.m}; mỗi lần chạy dưới một phút trên GPU, \texttt{results/ablation\_runs.csv}). Hai tham số $\beta$ và $p$ chưa được chạy. Mỗi cấu hình chỉ chạy một lần với một hạt giống, nên các chênh lệch dưới khoảng 0,1\,dB không đủ cơ sở để kết luận. \Cref{fig:eval-ablation} và \cref{tab:ablation-results} cho kết quả.
 
 \begin{figure}[h]
 \centering
@@ -457,6 +564,7 @@ Ablation chạy hai tham số của \cref{tab:eval-ablation}: $D$ và ngưỡng 
 \begin{table}[h]
 \centering
 \caption{Ablation codec thu nhỏ, giá trị gốc in đậm. Nguồn: \texttt{ablation.csv} và \texttt{ablation\_runs.csv} trong \texttt{results/}.}\label{tab:ablation-results}
+\setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{@{}llrrrrr@{}}
 \toprule
 Tham số & Giá trị & SNR $n_q{=}1$ & SNR $n_q{=}8$ & Trần AE & Perplexity tầng 1 & Số mã hồi sinh \\
@@ -475,9 +583,9 @@ Ngưỡng & 0,5 & 3,68 & 10,53 & 13,69 & 113,0 & 898 \\
 
 \begin{enumerate}
   \item \textbf{Bitrate cần để đạt cùng chất lượng.} Để ViSQOL $\ge 4$, RVQ dạng sóng cần 48\,kbps, ADPCM 32\,kbps, PCM 128\,kbps (\texttt{results/eval\_kbps\_for\_visqol.csv}). Lượng tử vector khai thác tương quan giữa các mẫu nên tiết kiệm gần 3 lần so với PCM, nhưng ADPCM có dự đoán còn tốt hơn RVQ không dự đoán ở 32--48\,kbps.
-  \item \textbf{SNR và ViSQOL không đồng nhất.} Ở 128\,kbps $\mu$-law có SNR cao hơn RVQ 8 tầng 2,9\,dB nhưng ViSQOL gần bằng (4,88 và 4,86); PCM 8 bit có SNR 28,8\,dB mà ViSQOL chỉ 4,31 vì nhiễu đều làm hỏng đoạn nhỏ tiếng (segSNR 18,7\,dB). Vì vậy giao thức đo cả ba chỉ số.
-  \item \textbf{Codec tích chập.} Sau khi sửa huấn luyện (\cref{sec:codec-v3}), C16\_v3a đã cải thiện đều theo bitrate và vượt mọi mô hình cũ về ViSQOL từ 4\,kbps (ở 2\,kbps ngang C64), nhưng ở 8\,kbps ViSQOL 2,05 vẫn thấp hơn RVQ dạng sóng 16\,kbps (3,09). Lợi thế bitrate của codec neural chỉ xuất hiện khi trần autoencoder đủ cao; đó là giới hạn hiện tại của đề tài.
-  \item \textbf{Tham số quan trọng nhất là $D$.} $D = 8$ kéo trần autoencoder từ 13,8 xuống 8,3\,dB nên SNR 8 tầng mất 3,3\,dB; tăng lên $D = 32$ chỉ thêm 0,2\,dB. Ở 1 tầng SNR gần như không đổi theo $D$ vì lỗi lượng tử chiếm ưu thế.
+  \item \textbf{SNR và ViSQOL không đồng nhất.} Ở 128\,kbps $\mu$-law có SNR cao hơn RVQ 8 tầng 3,0\,dB nhưng ViSQOL gần bằng (4,88 và 4,86); PCM 8 bit có SNR 28,8\,dB mà ViSQOL chỉ 4,31 vì nhiễu đều làm hỏng đoạn nhỏ tiếng (segSNR 18,7\,dB). Vì vậy giao thức đo cả ba chỉ số.
+  \item \textbf{Codec tích chập.} Sau khi sửa huấn luyện (\cref{sec:codec-v3}), C16\_v3a đã cải thiện đều theo bitrate và vượt cả ba mô hình huấn luyện kiểu cũ (C16, C32, C64) về ViSQOL từ 4\,kbps (ở 2\,kbps ngang C64: 1,84), nhưng ở 8\,kbps ViSQOL 2,05 vẫn thấp hơn RVQ dạng sóng 16\,kbps (3,09). Mô hình tốt nhất C32\_v5b (\cref{sec:codec-v5}) nâng SNR ở 8\,kbps lên 9,05\,dB nhưng ViSQOL chỉ 2,15, nên khoảng cách cảm nhận vẫn còn nguyên. Lợi thế bitrate của codec neural chỉ xuất hiện khi trần autoencoder đủ cao; đó là giới hạn hiện tại của đề tài.
+  \item \textbf{Trong hai tham số đã thử, $D$ ảnh hưởng mạnh hơn.} $D = 8$ kéo trần autoencoder từ 13,8 xuống 8,3\,dB nên SNR 8 tầng mất 3,3\,dB; tăng lên $D = 32$ chỉ thêm 0,2\,dB. Ở 1 tầng SNR gần như không đổi theo $D$ vì lỗi lượng tử chiếm ưu thế.
   \item \textbf{Ngưỡng mã chết đổi mức dùng sổ mã hơn là SNR.} Tắt hồi sinh làm perplexity tầng 1 tụt từ 106,8 xuống 28,1 (sổ mã sụp) nhưng SNR 8 tầng giữ 11,1\,dB vì các tầng sau bù lại; ngưỡng 0,5 reset 898 lần và mất 0,5\,dB. Ngưỡng quá cao so với số lần chọn mỗi từ mã trong một lô là có hại.
 \end{enumerate}
 Cấu hình cuối giữ $D = 16$, ngưỡng 0,05 cho codec thu nhỏ; với codec tích chập, cấu hình chọn là huấn luyện hai giai đoạn với L1 của \cref{sec:codec-v3}.

@@ -2,7 +2,7 @@
 \section{Quy trình huấn luyện đầu--cuối từng bước}\label{sec:train-steps}
 %==============================================================================
 
-Các mục trước trình bày từng thành phần riêng lẻ: STE (\cref{eq:ste-trick}), commitment loss (\cref{eq:vq-loss}), EMA (\cref{eq:ema-n}--\cref{eq:ema-laplace}), quantizer dropout (\cref{eq:q-dropout}) và các hàm mất mát (\cref{sec:losses}). Mục này ghép chúng thành \emph{một vòng lặp huấn luyện} và đi qua từng bước theo đúng thứ tự máy tính thực hiện trong một iteration. Để mọi công thức có thể kiểm chứng bằng số, ta dùng codec MLP thu nhỏ của \cref{sec:exp-train} (khung $L=64$ mẫu, latent $D=16$, RVQ $M=8$ tầng $\times$ $K=256$ từ mã); codec tích chập đầy đủ chỉ khác ở hàm $E_\theta, G_\phi$ và hàm mất mát, các bước còn lại giữ nguyên. \Cref{fig:train-loop} tóm tắt một iteration; số trong vòng tròn đen là số thứ tự bước dưới đây.
+Một vòng huấn luyện codec RVQ dùng các hàm mất mát của \cref{sec:losses} cùng bốn kỹ thuật dành riêng cho bộ lượng tử, được trình bày chi tiết ở \cref{ch:rvq}: bộ ước lượng truyền thẳng STE \cref{eq:ste-trick}, hàm mất mát cam kết \cref{eq:vq-loss}, cập nhật sổ mã bằng EMA (\cref{eq:ema-n}--\cref{eq:ema-laplace}) và quantizer dropout \cref{eq:q-dropout}. Mục này ghép chúng thành \emph{một vòng lặp huấn luyện} và đi qua từng bước theo đúng thứ tự máy tính thực hiện trong một iteration. Để mọi công thức có thể kiểm chứng bằng số, ta dùng codec MLP thu nhỏ của \cref{sec:exp-train} (khung $L=64$ mẫu, latent $D=16$, RVQ $M=8$ tầng $\times$ $K=256$ từ mã); codec tích chập đầy đủ chỉ khác ở hàm $E_\theta, G_\phi$ và hàm mất mát, các bước còn lại giữ nguyên (\cref{sec:codec-learning}). \Cref{fig:train-loop} tóm tắt một iteration; số trong vòng tròn đen là số thứ tự bước dưới đây. \Cref{alg:train} gom toàn bộ các bước thành mã giả.
 
 \begin{figure}[t]
 \centering
@@ -11,7 +11,7 @@ Các mục trước trình bày từng thành phần riêng lẻ: STE (\cref{eq:
 \end{figure}
 
 \subsection*{Bước 0 -- Chuẩn bị dữ liệu}
-Tín hiệu thoại $16$~kHz được cắt thành các khung không chồng lấn $\mathbf{x}\in\mathbb{R}^{L}$, bỏ khung im lặng ($\|\mathbf{x}\|^2<10^{-6}$) và chia tập train/test theo \emph{người nói} để tránh rò rỉ giọng. Mọi khung được chia cho \emph{một} hệ số chung $s=\sqrt{\tfrac{1}{NL}\sum_{i}\|\mathbf{x}_i\|^2}$ tính trên tập train, nên $\mathbb{E}\|\mathbf{x}\|^2/L=1$: loss MSE ban đầu cỡ $1$, tốc độ học $\eta$ không phụ thuộc mức âm, còn SNR không đổi vì tử và mẫu cùng nhân $s^2$. Mỗi iteration lấy ngẫu nhiên một lô $B=1024$ khung, xếp thành ma trận $\mathbf{X}\in\mathbb{R}^{L\times B}$.
+Tín hiệu thoại 16\,kHz được cắt thành các khung không chồng lấn $\mathbf{x}\in\mathbb{R}^{L}$, bỏ khung im lặng ($\|\mathbf{x}\|^2<10^{-6}$) và chia tập train/test theo \emph{người nói} để tránh rò rỉ giọng. Mọi khung được chia cho \emph{một} hệ số chung $s=\sqrt{\tfrac{1}{NL}\sum_{i}\|\mathbf{x}_i\|^2}$ tính trên tập train, nên $\mathbb{E}\|\mathbf{x}\|^2/L=1$: loss MSE ban đầu cỡ $1$, tốc độ học $\eta$ không phụ thuộc mức âm, còn SNR không đổi vì tử và mẫu cùng nhân $s^2$. Mỗi epoch xáo trộn ngẫu nhiên thứ tự các khung, mỗi iteration lấy một lô $B=1024$ khung liên tiếp theo thứ tự đó, xếp thành ma trận $\mathbf{X}\in\mathbb{R}^{L\times B}$.
 
 \subsection*{Bước 1 -- Khởi tạo}
 \textbf{Trọng số mạng} khởi tạo theo He~\cite{he2015delving}, giữ phương sai tín hiệu không đổi qua các lớp có hàm kích hoạt dạng ReLU:
@@ -39,7 +39,7 @@ Với codec thu nhỏ, hàm mất mát gồm sai số tái tạo và commitment 
   \mathcal{L}(\theta,\phi)=\underbrace{\frac{1}{BL}\big\|\mathbf{X}-\hat{\mathbf{X}}\big\|_F^2}_{\mathcal{L}_{\mathrm{rec}}}
   +\beta\,\underbrace{\frac{1}{BD}\big\|\mathbf{Z}-\operatorname{sg}(\hat{\mathbf{Z}})\big\|_F^2}_{\mathcal{L}_{\mathrm{cmt}}},\qquad \beta=0{,}25.
 \end{equation}
-Codec đầy đủ thay $\mathcal{L}_{\mathrm{rec}}$ bằng tổ hợp \cref{eq:loss-total} (miền thời gian, STFT đa độ phân giải, Mel) và thêm $\mathcal{L}_{\mathrm{adv}},\mathcal{L}_{\mathrm{fm}}$ khi dùng GAN.
+Codec tích chập của đề tài thay $\mathcal{L}_{\mathrm{rec}}$ bằng tổ hợp $L_1$ miền thời gian và mel đa thang \cref{eq:codec-loss}; codec có GAN thêm $\mathcal{L}_{\mathrm{adv}},\mathcal{L}_{\mathrm{fm}}$.
 
 \subsection*{Bước 4 -- Lan truyền ngược (quy tắc dây chuyền)}
 Gradient được tính ngược từ loss về từng tham số bằng quy tắc dây chuyền~\cite{rumelhart1986learning}. Gọi $\boldsymbol{\delta}^{(l)}=\partial\mathcal{L}/\partial\mathbf{a}^{(l)}$ (một cột cho mỗi khung). Tại đầu ra decoder:
@@ -52,7 +52,7 @@ Qua mỗi lớp tuyến tính và kích hoạt, gradient của tham số và gra
   \frac{\partial\mathcal{L}}{\partial\mathbf{b}^{(l)}}=\sum_{b=1}^{B}\boldsymbol{\delta}^{(l)}_b,\qquad
   \boldsymbol{\delta}^{(l-1)}=\big(W^{(l)\top}\boldsymbol{\delta}^{(l)}\big)\odot\varphi'\big(\mathbf{a}^{(l-1)}\big),
 \end{equation}
-với $\varphi'(a)=1$ nếu $a>0$ và $0{,}2$ nếu ngược lại. Đi hết decoder ta được $\mathbf{g}_{\hat{\mathbf{z}}}=\partial\mathcal{L}_{\mathrm{rec}}/\partial\hat{\mathbf{z}}=W_G^{(1)\top}\boldsymbol{\delta}_G^{(1)}$. Tại nút thắt, $\arg\min$ có đạo hàm bằng $0$, nên dùng STE (\cref{eq:ste-grad}) và cộng gradient của commitment loss:
+với $\varphi'(a)=1$ nếu $a>0$ và $0{,}2$ nếu ngược lại. Đi hết decoder ta được $\mathbf{g}_{\hat{\mathbf{z}}}=\partial\mathcal{L}_{\mathrm{rec}}/\partial\hat{\mathbf{z}}=W_G^{(1)\top}\boldsymbol{\delta}_G^{(1)}$. Tại nút thắt, $\arg\min$ có đạo hàm bằng $0$, nên dùng STE \cref{eq:ste-grad} và cộng gradient của commitment loss:
 \begin{equation}\label{eq:bp-ste}
   \mathbf{g}_{\mathbf{z}}=\frac{\partial\mathcal{L}}{\partial\mathbf{z}}=\mathbf{g}_{\hat{\mathbf{z}}}+\frac{2\beta}{BD}\big(\mathbf{z}-\hat{\mathbf{z}}\big).
 \end{equation}
@@ -74,13 +74,13 @@ Sau bước Adam, mỗi tầng $m$ dùng các phần dư \emph{đầu vào} $\ma
 \begin{equation}\label{eq:ema-matrix}
   \mathbf{n}_m=A_m\mathbf{1}_B,\qquad \sum_{\mathbf{r}\in\mathcal{B}_{m,k}}\mathbf{r}=\big[R_{m-1}A_m^{\top}\big]_{:,k}.
 \end{equation}
-Từ mã có $N_{m,k}<0{,}05$ (gần như không được chọn trong khoảng $1/(1-\gamma)=100$ iteration gần nhất) được gán lại bằng một phần dư ngẫu nhiên của lô và đặt $N_{m,k}=1$. Mức sử dụng mỗi tầng được theo dõi bằng perplexity $2^{H_m}$ (\cref{eq:perplexity}); với $K=256$, perplexity càng gần $256$ thì sổ mã càng được dùng đều.
+Từ mã có $N_{m,k}<0{,}05$ (gần như không được chọn trong khoảng $1/(1-\gamma)=100$ iteration gần nhất) được gán lại bằng một phần dư ngẫu nhiên của lô và đặt $N_{m,k}=1$. Mức sử dụng mỗi tầng được theo dõi bằng perplexity $2^{H_m}$ \cref{eq:perplexity}; với $K=256$, perplexity càng gần $256$ thì sổ mã càng được dùng đều.
 
 \subsection*{Bước 7 -- Quantizer dropout}
-Trước Bước 2, mỗi khung trong lô được bốc thăm $n_q\sim\mathcal{U}\{1,\dots,M\}$ (\cref{eq:q-dropout}). RVQ vẫn tính đủ $M$ tầng (để mọi tầng đều được cập nhật EMA), nhưng decoder chỉ nhận tổng $n_q$ tầng đầu. Trong cài đặt, việc này là phép nhân với mặt nạ $\mathbf{u}\in\{0,1\}^{M}$, $u_m=\mathbb{1}[m\le n_q]$: $\hat{\mathbf{z}}=\sum_{m=1}^{M}u_m\mathbf{q}_m$. Gradient của decoder vì thế là trung bình trên mọi bitrate, và một mô hình phục vụ được cả dải $2$--$16$~kbps.
+Trước Bước 2, mỗi khung trong lô được bốc thăm $n_q\sim\mathcal{U}\{1,\dots,M\}$ \cref{eq:q-dropout}. RVQ vẫn tính đủ $M$ tầng (để mọi tầng đều được cập nhật EMA), nhưng decoder chỉ nhận tổng $n_q$ tầng đầu. Trong cài đặt, việc này là phép nhân với mặt nạ $\mathbf{u}\in\{0,1\}^{M}$, $u_m=\mathbb{1}[m\le n_q]$: $\hat{\mathbf{z}}=\sum_{m=1}^{M}u_m\mathbf{q}_m$. Gradient của decoder vì thế là trung bình trên mọi bitrate, và một mô hình phục vụ được cả dải 2--16\,kbps (khung 64 mẫu ở 16\,kHz cho 250 khung/s, mỗi tầng 8 bit, tức 2\,kbps mỗi tầng).
 
 \subsection*{Bước 8 -- Đánh giá và dừng}
-Cuối mỗi epoch, mô hình được đánh giá trên tập test (người nói chưa gặp) bằng SNR (\cref{eq:snr}) với từng $n_q=1,\dots,M$, cùng SNR khi bỏ lượng tử hóa ($G_\phi(E_\theta(\mathbf{x}))$) làm trần chất lượng. Huấn luyện dừng khi SNR test không còn tăng. Với codec đầy đủ có GAN, mỗi iteration xen kẽ thêm một bước cập nhật discriminator bằng $\mathcal{L}_D$ (\cref{eq:loss-gan-d}) trước khi cập nhật $\theta,\phi$ bằng tổng loss có $\mathcal{L}_{\mathrm{adv}}+\lambda_{\mathrm{fm}}\mathcal{L}_{\mathrm{fm}}$.
+Cuối mỗi epoch, mô hình được đánh giá trên tập test (người nói chưa gặp) bằng SNR \cref{eq:snr} với từng $n_q=1,\dots,M$, cùng SNR khi bỏ lượng tử hóa ($G_\phi(E_\theta(\mathbf{x}))$) làm trần chất lượng. Thí nghiệm chạy cố định 10 epoch; đường SNR test theo epoch cho biết mô hình đã bão hòa hay chưa (\cref{sec:exp-train}). Với codec đầy đủ có GAN, mỗi iteration xen kẽ thêm một bước cập nhật discriminator bằng $\mathcal{L}_D$ \cref{eq:loss-gan-d} trước khi cập nhật $\theta,\phi$ bằng tổng loss có $\mathcal{L}_{\mathrm{adv}}+\lambda_{\mathrm{fm}}\mathcal{L}_{\mathrm{fm}}$.
 
 \begin{algorithm}[t]
 \caption{Một epoch huấn luyện codec RVQ (codec thu nhỏ)}\label{alg:train}

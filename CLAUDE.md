@@ -50,7 +50,7 @@ ssh <máy chủ> "D:\RVQ\run_task.bat"            # STEPS=20000, chạy run.sh b
 ssh <máy chủ> "cd /d D:\RVQ & .venv\Scripts\python.exe -u eval_snqr.py --data data/LibriSpeech/test-clean --runs runs/C16 runs/C32 runs/C64 --out results"
 ```
 
-Trạng thái 03/12: C16/C32/C64 (3,9 / 14,9 / 57,5 M tham số, 10k bước) đã đánh giá (`results/snqr.csv`, `results/codec_visqol*.csv`): RVQ tốt nhưng encoder–decoder không học được dạng sóng (SI-SNR ≈ −30 dB kể cả khi bỏ RVQ). Đang tìm cấu hình bằng `src/codec/run_fix.bat`; chi tiết ở `TASKS.md`.
+Trạng thái 05/12: lỗi không học dạng sóng (do mel loss) đã sửa bằng huấn luyện hai giai đoạn chỉ L1 (v3/v4). Mô hình tốt nhất là C32_v5b (`run_v5b.bat`, 40k bước trên đủ train-clean-100): SNR 2,6 / 5,8 / 7,7 dB ở 0,5 / 2 / 8 kbps (`results/snqr_v5b.csv`), ViSQOL ≈ 2,15 ở 8 kbps. C32_v5 (100k bước, lr cố định) sụp về im lặng (`results/snqr_v5_100k.csv`). Wav 3 câu của mỗi mô hình ở `results/codec_wav/<tên>` để `src/eval/eval_baselines.m` đo ViSQOL.
 
 ## Quy ước
 

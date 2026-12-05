@@ -3,30 +3,32 @@
 \input{chapters/c6_contrib}
 \section{Kết quả đạt được}
 
-Đề tài đã xây dựng codec âm thanh dùng lượng tử hóa vector dư theo từng lớp, từ lý thuyết tới thực nghiệm trên MATLAB:
+Đề tài đã xây dựng codec âm thanh dùng lượng tử hóa vector dư, đi từ lý thuyết tới thực nghiệm trên MATLAB (RVQ cổ điển, codec MLP thu nhỏ) và PyTorch (codec tích chập):
 \begin{enumerate}
   \item \textbf{Về lý thuyết}, báo cáo trình bày liền mạch từ lượng tử hóa vô hướng, VQ, RVQ đến codec neural, gồm quy trình huấn luyện đầu--cuối viết thành 8 bước với đủ công thức lan truyền xuôi, lan truyền ngược qua STE, Adam và cập nhật sổ mã EMA, cùng lý thuyết sai số lượng tử lan qua decoder.
-  \item \textbf{RVQ cổ điển} trên dạng sóng giọng nói tuân theo lý thuyết: SNR tăng từ 13,4 lên 34,8\,dB khi tăng từ 1 lên 8 tầng, nhưng độ lợi mỗi tầng giảm từ 5,8\,dB xuống 1,2\,dB. Cùng 1 bit/mẫu, VQ $D=8$ hơn PCM khoảng 27\,dB, nên lượng tử hóa vector có lợi nhất ở bitrate thấp.
-  \item \textbf{Sai số RVQ lan qua decoder} được mô hình hóa và đo trên codec thu nhỏ: 7/8 dự đoán lý thuyết khớp định lượng, trong đó decoder khuếch đại năng lượng sai số khoảng 6,1\,dB theo đúng công thức vết của ma trận độ nhạy.
-  \item \textbf{Huấn luyện đầu--cuối} codec thu nhỏ chạy ổn định: SNR tập kiểm thử ở 8 tầng (16\,kbps) đạt 12,2\,dB, kém trần không lượng tử 3,5\,dB; một mô hình phục vụ mọi số tầng nhờ quantizer dropout. Đẳng thức STE được kiểm tra bằng số (lệch $1{,}7\times10^{-7}$), và hiện tượng sụp đổ rồi hồi sinh sổ mã được quan sát trực tiếp.
-  \item \textbf{Codec tích chập kiểu EnCodec} (3,9--57,5 triệu tham số, 0,5--8\,kbps) được cài đặt bằng PyTorch và huấn luyện trên GPU. Phần RVQ hoạt động đúng lý thuyết: SQNR trong không gian ẩn tăng từ 34,7 lên 42,5\,dB (C16) và từ 39,1 lên 53,1\,dB (C32) khi đi từ 1 lên 16 tầng, sổ mã dùng 3--8 bit trên 10 bit mỗi tầng. Với hàm mất mát mel không có huấn luyện đối kháng, encoder--decoder chỉ học được đường bao phổ (ViSQOL 1,2--1,8 kể cả khi không lượng tử). Chẩn đoán từng thành phần xác định nguyên nhân là số hạng mel bất biến với pha; huấn luyện hai giai đoạn chỉ với L1 sửa được lỗi này: SNR tăng đều theo $n_q$, đạt 7,2\,dB ở 8\,kbps (C32), sổ mã dùng gần hết 10 bit mỗi tầng.
+  \item \textbf{RVQ cổ điển} trên dạng sóng giọng nói tuân theo lý thuyết: SNR tăng từ 13,4 lên 34,8\,dB khi tăng từ 1 lên 8 tầng, nhưng độ lợi mỗi tầng giảm từ 5,8\,dB (tầng 2) xuống 1,2\,dB (tầng 8). Cùng 1 bit/mẫu, VQ $D=8$ hơn PCM khoảng 27,6\,dB, còn ở 8 bit/mẫu PCM đã gần đuổi kịp RVQ, nên lượng tử hóa vector có lợi nhất ở bitrate thấp.
+  \item \textbf{Sai số RVQ lan qua decoder} được mô hình hóa và đo trên codec thu nhỏ: 7/8 dự đoán lý thuyết khớp định lượng, trong đó decoder khuếch đại năng lượng sai số khoảng 6,1\,dB, khớp công thức vết của ma trận độ nhạy (dự đoán 6,13\,dB).
+  \item \textbf{Huấn luyện đầu--cuối} codec thu nhỏ chạy ổn định: SNR tập kiểm thử ở 8 tầng (16\,kbps) đạt 12,2\,dB, kém trần không lượng tử 3,5\,dB; một mô hình phục vụ mọi số tầng nhờ quantizer dropout. Đẳng thức STE được kiểm tra bằng số (lệch tương đối $1{,}7\times10^{-7}$), và hiện tượng sụp đổ rồi hồi sinh sổ mã được quan sát trực tiếp.
+  \item \textbf{Codec tích chập kiểu EnCodec} (3,9--57,5 triệu tham số, 0,5--8\,kbps) được cài đặt bằng PyTorch và huấn luyện trên GPU. Với hàm mất mát mel không có huấn luyện đối kháng, các mô hình ban đầu chỉ học được đường bao phổ: SNR âm và ViSQOL 1,2--1,8 kể cả khi bỏ lượng tử, dù RVQ vẫn lượng tử latent rất sát (SQNR 21--53\,dB). Chẩn đoán từng thành phần xác định nguyên nhân là số hạng mel bất biến với pha; huấn luyện hai giai đoạn chỉ với L1 sửa được lỗi này: SNR tăng đều theo $n_q$ và sổ mã được dùng gần hết. Mô hình tốt nhất (C32\_v5b, 40\,000 bước, đủ \texttt{train-clean-100}) đạt SNR 2,6 / 5,8 / 7,7\,dB ở 0,5 / 2 / 8\,kbps trên 200 câu \texttt{test-clean}, ở 16 tầng chỉ kém trần autoencoder (7,9\,dB) 0,2\,dB; ViSQOL trên 3 câu là 1,75 / 2,00 / 2,15.
 \end{enumerate}
 
 \section{Hạn chế}
 
 \begin{itemize}
-  \item Codec tích chập sau khi sửa vẫn chỉ đạt ViSQOL khoảng 2 ở 8\,kbps, thấp hơn RVQ dạng sóng ở 16\,kbps: trần autoencoder chỉ khoảng 7\,dB vì huấn luyện chỉ bằng L1 (không mel, không GAN) và số bước còn ít so với EnCodec.
-  \item Các kiểm chứng định lượng chi tiết (\cref{sec:exp-decoder,sec:exp-train}) thực hiện trên codec MLP xử lý từng khung độc lập, không có ngữ cảnh thời gian; SNR tuyệt đối vì thế thấp hơn codec thật.
+  \item \textbf{Chất lượng cảm nhận còn thấp.} C32\_v5b chỉ đạt ViSQOL 2,15 ở 8\,kbps, thấp hơn RVQ dạng sóng ở 16\,kbps (3,09) và dưới mốc cộng nhiễu trắng 10\,dB (2,38). Trần autoencoder chỉ khoảng 8\,dB và năng lượng trên khoảng 3\,kHz gần như mất hết (\cref{fig:demo-spec}): huấn luyện chỉ bằng L1, không mel, không đối kháng, đẩy decoder về nghiệm trung bình làm mượt. Thêm dữ liệu và gấp đôi số bước chỉ tăng SNR dưới 0,4\,dB và không tăng ViSQOL.
+  \item \textbf{Huấn luyện dài chưa ổn định.} C32\_v5 (tốc độ học cố định) dao động mạnh từ khoảng bước 55\,000 và sụp về im lặng trước bước 100\,000, nên mô hình cuối phải dừng sớm ở 40\,000 bước. Giả thuyết tốc độ học quá lớn chưa được kiểm chứng bằng một lần chạy có lịch giảm tốc độ học.
+  \item \textbf{Đánh giá còn mỏng.} ViSQOL của codec tích chập chỉ đo trên 3 câu; mỗi cấu hình chỉ huấn luyện một lần, chưa có độ lệch giữa các lần chạy với hạt giống khác nhau. Ablation chỉ chạy $D$ và ngưỡng mã chết trên codec thu nhỏ; $\beta$, xác suất dropout và các tham số của codec tích chập ($D$, $K$, ngưỡng mã chết) chưa được khảo sát.
+  \item Các kiểm chứng định lượng chi tiết về sai số qua decoder và huấn luyện từng bước (\cref{sec:exp-decoder,sec:exp-train}) thực hiện trên codec MLP xử lý từng khung độc lập, không có ngữ cảnh thời gian; SNR tuyệt đối vì thế thấp hơn codec thật và chưa được lặp lại trên codec tích chập.
   \item Sổ mã của codec thu nhỏ chỉ dùng khoảng 50/256 từ mã mỗi tầng ở cuối huấn luyện, tức còn lãng phí dung lượng biểu diễn.
-  \item Huấn luyện đối kháng (GAN) mới dừng ở mức lý thuyết, nên chất lượng cảm nhận ở bitrate thấp nhất còn bị chặn bởi hiện tượng làm mượt của decoder MMSE.
-  \item Chưa mã hóa entropy chỉ số, dù entropy đo được chỉ bằng khoảng 72\,\% bitrate danh định.
+  \item Chưa mã hóa entropy chỉ số. Với RVQ dạng sóng entropy chỉ bằng khoảng 72\,\% bitrate danh định, nhưng với C32\_v5b entropy trung bình 9,2 bit trên 10 bit mỗi tầng, nên mã hóa entropy riêng từng tầng chỉ tiết kiệm được khoảng 8\,\%.
 \end{itemize}
 
 \section{Hướng phát triển}
 
 \begin{itemize}
-  \item Thêm discriminator đa thang và feature matching loss để giảm làm mượt ở 0,5--1\,kbps.
-  \item Dùng mã chuẩn hóa $L_2$ chiều thấp kiểu DAC hoặc FSQ để tăng mức sử dụng sổ mã.
-  \item Mã hóa entropy chuỗi chỉ số RVQ (Huffman hoặc mô hình ngôn ngữ nhỏ) để giảm bitrate thực tế mà không tăng méo.
-  \item Chọn từ mã theo sai số đầu ra (phân tích bằng tổng hợp), vốn đã cho thêm 0,35--1,6\,dB (tùy số tầng) trên codec thu nhỏ.
+  \item Thêm discriminator đa thang và feature matching loss để giảm làm mượt và khôi phục dải cao tần; khi decoder đã bám pha nhờ giai đoạn L1, có thể bật lại mel loss với trọng số nhỏ.
+  \item Dùng lịch giảm tốc độ học (cosine hoặc giảm theo bậc) và lưu checkpoint tốt nhất theo tập kiểm định để huấn luyện dài mà không sụp.
+  \item Mở rộng đánh giá: ViSQOL trên toàn bộ 200 câu kiểm thử, nhiều hạt giống cho mỗi cấu hình, và chạy nốt ablation $\beta$, xác suất dropout, ngưỡng mã chết trên codec tích chập.
+  \item Mã hóa entropy có ngữ cảnh cho chuỗi chỉ số RVQ (mô hình ngôn ngữ nhỏ dự đoán chỉ số từ các khung và tầng trước, như EnCodec), vì mã hóa từng tầng độc lập chỉ giảm được khoảng 8\,\% bitrate.
+  \item Chọn từ mã theo sai số đầu ra (phân tích bằng tổng hợp), vốn đã cho thêm 0,35--1,6\,dB (tùy số tầng) trên codec thu nhỏ, với chi phí tăng $K$ lần nên chỉ khả thi ở vài tầng đầu.
 \end{itemize}
