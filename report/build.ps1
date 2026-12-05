@@ -12,7 +12,7 @@ if (-not $SkipFigures) {
     # 2) Tách từng trang thành figures/out/<tên>.pdf và .png (thứ tự phải khớp figs_all.tex)
     python -c @'
 import pymupdf
-names=['fig_rvq_block','fig_codec_arch','fig_ste','fig_rd_curve','fig_vq_vs_rvq','fig_sqnr_bits','fig_rvq_stage_gain','fig_dilation','fig_downsample','fig_error_prop','fig_train_loop','fig_codec_loss','fig_codec_nq']
+names=['fig_rvq_block','fig_codec_arch','fig_ste','fig_rd_curve','fig_vq_vs_rvq','fig_sqnr_bits','fig_rvq_stage_gain','fig_dilation','fig_downsample','fig_error_prop','fig_train_loop','fig_codec_loss','fig_codec_nq','fig_codec_v5']
 src=pymupdf.open('figures/out/figs_all.pdf')
 assert src.page_count==len(names), f'{src.page_count} trang, {len(names)} tên'
 for i,n in enumerate(names):

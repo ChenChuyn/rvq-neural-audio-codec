@@ -1,6 +1,7 @@
 # Slide phần A: tìm nguyên nhân codec tích chập không học dạng sóng, cách sửa (huấn luyện hai giai đoạn) và demo.
 # Tên tệp "bc_" để được exec() sau b_codec.py (giải thích mel) và trước c_eval.py (so sánh), theo thứ tự sorted().
-# Số liệu: results/codec_fix_diag.csv, snqr_lt10.csv, snqr.csv (mô hình cũ), snqr_v4.csv (C16_v4, C32_v4), snqr_v5.csv nếu có.
+# Số liệu: results/codec_fix_diag.csv, snqr_lt10.csv, snqr.csv (mô hình cũ), snqr_v4_c16.csv (C16_v4), snqr_v5_100k.csv (C32_v4 rồi C32_v5 đã sụp), snqr_v5b.csv (C32_v5b);
+# ba tệp sau cùng đo trên 200 câu test-clean.
 
 
 def _snqr(name):
@@ -8,12 +9,15 @@ def _snqr(name):
     if not p.exists():
         return {}
     with p.open(encoding="utf-8") as f:
-        return {(int(r["C"]), int(r["n_q"])): r for r in csv.DictReader(f)}
+        d = {}
+        for r in csv.DictReader(f):  # giữ khối đầu nếu tệp có hai mô hình cùng C
+            d.setdefault((int(r["C"]), int(r["n_q"])), r)
+        return d
 
 
 with (ROOT / "results" / "codec_fix_diag.csv").open(encoding="utf-8") as f:
     _FX = {r["run"]: r for r in csv.DictReader(f)}
-_LT10, _V4, _V5 = _snqr("snqr_lt10.csv"), _snqr("snqr_v4.csv"), _snqr("snqr_v5.csv")
+_LT10, _V4C16, _V4C32, _V5B = _snqr("snqr_lt10.csv"), _snqr("snqr_v4_c16.csv"), _snqr("snqr_v5_100k.csv"), _snqr("snqr_v5b.csv")
 _c = lambda v: f"{float(v) + 0.0:.2f}".replace("-0.00", "0.00").replace(".", ",").replace("-", "−")
 
 # --- Slide 1: bỏ từng thành phần ---
@@ -43,18 +47,34 @@ s = content("Sửa: huấn luyện hai giai đoạn – SNR tăng đều theo bi
 NQ = [0, 1, 2, 4, 8, 16]
 rows = [["Mô hình (SNR, dB)", "n_q = 0"] + [f"{0.5 * q:g} kbps".replace(".", ",") for q in NQ[1:]]]
 rows.append(["C16 cũ (mel, 10k bước)"] + [_c(SN[(16, q)]["snr"]) for q in NQ])
-rows.append(["C16_v4 (2 giai đoạn, 30k)"] + [_c(_V4[(16, q)]["snr"]) for q in NQ])
-rows.append(["C32_v4 (2 giai đoạn, 20k)"] + [_c(_V4[(32, q)]["snr"]) for q in NQ])
-if _V5:  # C32_v5: thêm dữ liệu + train sâu hơn (run_v5.bat)
-    rows.append(["C32_v5 (đủ dữ liệu, sâu hơn)"] + [_c(_V5[(32, q)]["snr"]) for q in NQ])
+rows.append(["C16_v4 (2 giai đoạn, 30k)"] + [_c(_V4C16[(16, q)]["snr"]) for q in NQ])
+rows.append(["C32_v4 (2 giai đoạn, 20k)"] + [_c(_V4C32[(32, q)]["snr"]) for q in NQ])
+rows.append(["C32_v5b (đủ dữ liệu, 40k)"] + [_c(_V5B[(32, q)]["snr"]) for q in NQ])
 table(s, 0.5, 1.05, 12.3, rows, [3.6, 1.45, 1.45, 1.45, 1.45, 1.45, 1.45], size=15, h_row=0.55)
-best = _V5 or _V4
+best = _V5B
 text(s, 0.6, 1.25 + 0.55 * len(rows), 12.1, 1.2, [
     f"SI-SNR ở 8 kbps: C16 cũ {_c(SN[(16, 16)]['sisnr'])} dB → C32 {_c(best[(32, 16)]['sisnr'])} dB",
     f"Entropy chỉ số mỗi tầng (C32): {_c(best[(32, 1)]['entropy_bits'])}–{_c(max(float(best[(32, q)]['entropy_bits']) for q in range(1, 17)))} bit / 10 bit"],
      size=16, bullet=True)
 takeaway(s, "Encoder–decoder đã học được dạng sóng; RVQ giờ quyết định chất lượng theo bitrate")
-source(s, "results/snqr.csv, results/snqr_v4.csv" + (", results/snqr_v5.csv" if _V5 else "") + "; trần autoencoder = cột n_q = 0")
+source(s, "results/snqr.csv, snqr_v4_c16.csv, snqr_v5_100k.csv, snqr_v5b.csv (200 câu test-clean); trần autoencoder = cột n_q = 0")
+
+# --- Slide 2b: huấn luyện dài hơn trên đủ dữ liệu ---
+_EC5 = {(r["method"], int(r["n_q"])): r for r in csv.DictReader((ROOT / "results" / "eval_codec_mean.csv").open(encoding="utf-8"))}
+_vq = lambda m, q: _c(_EC5[(m, q)]["mean_visqol"])
+s = content("Huấn luyện dài hơn: thêm dữ liệu giúp, tốc độ học cố định làm sụp",
+            "Các lần chạy trước chỉ dùng 4 483 câu vì tải dở train-clean-100. Bản v5 dùng đủ khoảng 28 500 câu, tiếp tục C32_v4 tới 100 nghìn bước với tốc độ học cố định. "
+            "Loss giảm tới khoảng 48 nghìn bước rồi dao động mạnh, và trước 100 nghìn bước mô hình sụp về im lặng, commitment loss về 10 mũ trừ 4: SNR 0 dB ở mọi n_q. "
+            "Chạy lại từ C32_v4 và dừng ở 40 nghìn bước, vùng loss còn giảm đều, cho mô hình tốt nhất: trần autoencoder lên 7,85 dB, SI-SNR ở 8 kbps tăng 0,45 dB. "
+            "Nhưng ViSQOL gần như không đổi, khoảng 2,2: chỉ dùng L1 thì cải thiện dạng sóng chứ không cải thiện cảm nhận.")
+picture(s, ROOT / "report" / "figures" / "out" / "fig_codec_v5.png", 0.3, 1.1, 8.6, 3.15)
+text(s, 9.0, 1.1, 4.0, 3.9, [
+    "C32_v5 (lr cố định, 100k): sụp về im lặng, SNR ≈ 0 dB",
+    f"C32_v5b (dừng ở 40k): SNR 8 kbps {_c(_V4C32[(32, 16)]['snr'])} → {_c(_V5B[(32, 16)]['snr'])} dB",
+    f"Trần autoencoder {_c(_V4C32[(32, 0)]['snr'])} → {_c(_V5B[(32, 0)]['snr'])} dB",
+    f"ViSQOL 8 kbps: {_vq('C32_v4', 16)} → {_vq('C32_v5b', 16)} (3 câu)"], size=14, bullet=True)
+takeaway(s, "Giới hạn là trần autoencoder và hàm mất mát L1, không phải RVQ; cần lịch giảm lr + thành phần cảm nhận")
+source(s, "results/train_C32_v5_100k.log, snqr_v5_100k.csv, snqr_v5b.csv, eval_codec_mean.csv")
 
 # --- Slide 3: demo ---
 s = content("Demo: âm gốc → chỉ số RVQ → âm giải mã",
@@ -70,6 +90,6 @@ text(s, 8.1, 1.05, 4.8, 3.6, [
     "Phát: x → encoder → 50 vector/s",
     "Mỗi tầng: chỉ số 10 bit (K = 1024)",
     "Thu: tra sổ mã, cộng n_q từ mã → decoder",
-    "Tệp: results/demo/demo_v*.html",
+    "Tệp: results/demo/demo_v5b.html (C32_v5b)",
     "Tạo lại: src/codec/demo_page.py"], size=16, bullet=True)
 takeaway(s, "Bitrate = 50 khung/s × 10 bit × n_q; một mô hình phục vụ mọi bitrate nhờ quantizer dropout")

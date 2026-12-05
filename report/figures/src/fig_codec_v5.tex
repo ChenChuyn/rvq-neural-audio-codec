@@ -1,0 +1,27 @@
+% Codec tích chập sau khi sửa huấn luyện: SNR / SI-SNR theo n_q, 200 câu test-clean (src/codec/eval_snqr.py).
+% data/snqr_v4_c16.csv (C16_v4), data/snqr_v5_100k.csv hàng 0-16 = C32_v4 (hàng 17-33 là C32_v5 đã sụp), data/snqr_v5b.csv (C32_v5b)
+% n_q = 0 (không lượng tử) = trần autoencoder: vẽ thành điểm rời, không nối vào đường cong.
+\pgfplotsset{onlyC/.style={unbounded coords=discard, x filter/.expression={\thisrow{C}==#1 ? x : nan}},
+  v4c16/.style={hustred, mark=*, mark size=1.2pt}, v4c32/.style={blue!70!black, mark=square*, mark size=1.2pt},
+  v5b/.style={green!50!black, mark=triangle*, mark size=1.5pt}, ae/.style={only marks, mark size=2.2pt, forget plot}}
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.8cm}, width=7.2cm, height=5.6cm,
+  xlabel={Số tầng $n_q$ (bitrate $= 0{,}5\,n_q$ kbps)}, grid=major, xtick={0,2,4,8,16},
+  xticklabels={AE,2,4,8,16}, xmin=-0.5, xmax=16.5,
+  legend style={font=\footnotesize}, every axis plot/.append style={thick}]
+\nextgroupplot[ylabel={SNR (dB)}, legend pos=south east]
+  \addplot[v4c16] table[x=n_q, y=snr, col sep=comma, restrict x to domain=1:16] {data/snqr_v4_c16.csv}; \addlegendentry{C16\_v4, 30k bước}
+  \addplot[v4c32] table[x=n_q, y=snr, col sep=comma, skip coords between index={17}{40}, restrict x to domain=1:16] {data/snqr_v5_100k.csv}; \addlegendentry{C32\_v4, 20k bước}
+  \addplot[v5b] table[x=n_q, y=snr, col sep=comma, restrict x to domain=1:16] {data/snqr_v5b.csv}; \addlegendentry{C32\_v5b, 40k bước}
+  \addplot[v4c16, ae] table[x=n_q, y=snr, col sep=comma, restrict x to domain=0:0] {data/snqr_v4_c16.csv};
+  \addplot[v4c32, ae] table[x=n_q, y=snr, col sep=comma, skip coords between index={17}{40}, restrict x to domain=0:0] {data/snqr_v5_100k.csv};
+  \addplot[v5b, ae] table[x=n_q, y=snr, col sep=comma, restrict x to domain=0:0] {data/snqr_v5b.csv};
+\nextgroupplot[ylabel={SI-SNR (dB)}]
+  \addplot[v4c16] table[x=n_q, y=sisnr, col sep=comma, restrict x to domain=1:16] {data/snqr_v4_c16.csv};
+  \addplot[v4c32] table[x=n_q, y=sisnr, col sep=comma, skip coords between index={17}{40}, restrict x to domain=1:16] {data/snqr_v5_100k.csv};
+  \addplot[v5b] table[x=n_q, y=sisnr, col sep=comma, restrict x to domain=1:16] {data/snqr_v5b.csv};
+  \addplot[v4c16, ae] table[x=n_q, y=sisnr, col sep=comma, restrict x to domain=0:0] {data/snqr_v4_c16.csv};
+  \addplot[v4c32, ae] table[x=n_q, y=sisnr, col sep=comma, skip coords between index={17}{40}, restrict x to domain=0:0] {data/snqr_v5_100k.csv};
+  \addplot[v5b, ae] table[x=n_q, y=sisnr, col sep=comma, restrict x to domain=0:0] {data/snqr_v5b.csv};
+\end{groupplot}
+\end{tikzpicture}

@@ -656,25 +656,26 @@ table(s, 0.6, 1.05, 12.1, [
     ["3", "Phân tích SQNR theo số bit (VQ/RVQ vs PCM)", "VQ lợi ≈ 27 dB; tầng RVQ < 6 dB", "Xong"],
     ["4", "Mô hình + số đo sai số RVQ qua decoder", "7/8 dự đoán khớp; decoder khuếch đại ≈ 6 dB", "Xong"],
     ["5", "Huấn luyện đầu–cuối codec thu nhỏ, quan sát từng iteration", "12,2 dB ở 16 kbps; sổ mã sụp đổ → hồi sinh", "Xong"],
-    ["6", "Codec tích chập kiểu EnCodec trên GPU + chẩn đoán + sửa", "Tìm ra lỗi do mel; 2 giai đoạn: SNR tăng theo kbps", "Xong"],
+    ["6", "Codec tích chập kiểu EnCodec trên GPU + chẩn đoán + sửa", "Lỗi do mel; 2 giai đoạn: SNR 2,6 → 7,7 dB (0,5 → 8 kbps)", "Xong"],
     ["7", "Tiêu chí chọn K, D, n_q có số đo minh chứng", "Bảng căn cứ + SQNR theo số bit", "Xong"],
 ], [0.5, 5.4, 4.2, 2.0], size=13, h_row=0.56)
 takeaway(s, "Mục tiêu: cài đặt đúng + giải thích được, không nhằm vượt SoundStream/EnCodec", y=5.75)
 
 s = content("Tiến độ và việc còn lại đến 09/12",
             "Tiến độ: lý thuyết, RVQ cổ điển và codec thu nhỏ đã xong từ 02/12. Codec tích chập đã tìm ra lỗi huấn luyện và sửa bằng huấn luyện hai giai đoạn; "
-            "bản C32 train sâu hơn trên đủ dữ liệu train-clean-100 chạy xong trong ngày 04/12. B và C đã nộp phần chẩn đoán độc lập, baseline và ablation. "
+            "bản C32 trên đủ dữ liệu train-clean-100 sụp khi chạy tới 100 nghìn bước với tốc độ học cố định, nên đã chạy lại và dừng ở 40 nghìn bước (xong 05/12). B và C đã nộp phần chẩn đoán độc lập, baseline và ablation. "
             "Việc còn lại là thử GAN nếu còn thời gian và hoàn thiện báo cáo.")
 table(s, 0.6, 1.05, 12.0, [
     ["Thời gian", "Công việc", "Phụ trách", "Trạng thái"],
     ["02/12", "Lý thuyết + RVQ cổ điển + phân tích SQNR", "A", "Xong"],
     ["02/12", "Huấn luyện đầu–cuối codec thu nhỏ, log từng bước", "A", "Xong"],
     ["03/12", "Codec tích chập 3 cỡ; chẩn đoán (máy chủ + kiểm chứng độc lập)", "A, B", "Xong"],
-    ["04/12", "Sửa huấn luyện (2 giai đoạn), C32 đủ dữ liệu, demo", "A", "Xong"],
+    ["04/12", "Sửa huấn luyện (2 giai đoạn), demo", "A", "Xong"],
+    ["04–05/12", "C32 đủ dữ liệu: 100k sụp → dừng sớm 40k (v5b)", "A", "Xong"],
     ["03–04/12", "Bộ đánh giá ViSQOL, baseline, ablation", "C", "Xong"],
     ["07–08/12", "Thử GAN (tùy chọn), hoàn thiện báo cáo & slide", "A, B, C", "Kế hoạch"],
     ["09/12", "Nộp báo cáo cuối", "", ""],
-], [1.7, 6.6, 1.7, 2.0], size=15, h_row=0.55)
+], [1.7, 6.6, 1.7, 2.0], size=14, h_row=0.5)
 
 s = prs.slides.add_slide(L_TITLE)
 s.shapes.title.text = "XIN CẢM ƠN!"
