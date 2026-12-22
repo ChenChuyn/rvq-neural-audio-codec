@@ -45,3 +45,12 @@ results_local/
 src/demo/*.mat
 src/demo/*.wav
 src/demo/bitstream.txt
+paper/*.aux
+paper/*.log
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.bbl
+paper/*.blg
+paper/*.out
+paper/figures/*.aux
+paper/figures/*.log
