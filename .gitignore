@@ -40,3 +40,8 @@ __pycache__/
 runs/
 results_local/
 *.pt
+
+# demo MATLAB: trọng số lớn + file sinh khi chạy
+src/demo/*.mat
+src/demo/*.wav
+src/demo/bitstream.txt
