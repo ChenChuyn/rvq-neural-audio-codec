@@ -6,35 +6,37 @@
   \qquad\Longrightarrow\qquad
   n_q\log_2 K = \frac{R_{\mathrm{bit}}\,S}{f_s},
 \end{equation}
-với $S$ là tích các bước của encoder. Với $f_s = 16$\,kHz, $S = 320$ và mục tiêu 0,5--8\,kbps thì $n_q\log_2K$ phải nằm trong khoảng 10--160 bit mỗi khung. Chiều vector $D$ không xuất hiện trong bitrate nhưng quyết định mỗi bit ``mua'' được bao nhiêu chất lượng.
+với $S$ là tích các bước của encoder. Với $f_s = 16$\,kHz, $S = 320$ và mục tiêu 0,5--8\,kbps thì $n_q\log_2K$ phải nằm trong khoảng 10--160 bit mỗi khung. Chiều vector $D$ không xuất hiện trong bitrate nhưng quyết định mỗi bit ``mua'' được bao nhiêu chất lượng. Các số đo dẫn ra dưới đây lấy từ RVQ dạng sóng (\cref{sec:sqnr-bits}), codec MLP thu nhỏ và mô hình tốt nhất C32\_v5b của codec tích chập (\cref{sec:codec-v5}).
 
-\subsection{Kích thước sổ mã $K$}
+\subsection{Kích thước sổ mã \texorpdfstring{$K$}{K}}
 
 \begin{itemize}
   \item \textbf{Số bit mỗi tầng và chi phí:} mỗi tầng mang $\log_2 K$ bit. Nhân đôi $K$ thêm 1 bit nhưng nhân đôi bộ nhớ sổ mã ($n_q K D$ số) và số phép tính khoảng cách ($K D$ phép nhân mỗi vector mỗi tầng, \cref{eq:dist-matrix}).
-  \item \textbf{Một tầng lớn tốt hơn nhiều tầng nhỏ, nhưng đắt theo hàm mũ:} ở cùng 10 bit/vector, VQ một tầng $K = 1024$ đạt 16,1\,dB còn RVQ 5 tầng $K = 4$ chỉ đạt 11,1\,dB, nhưng chi phí tìm kiếm là 1024 so với 20 từ mã (\cref{fig:vq-vs-rvq}). Vì vậy chọn $K$ lớn nhất mà phần cứng còn tìm kiếm được, rồi tăng bitrate bằng số tầng.
-  \item \textbf{Đủ dữ liệu cho mỗi từ mã:} sổ mã học bằng EMA nên mỗi từ mã phải được gán đủ thường xuyên. Một lô có $B T$ vector, trung bình mỗi từ mã nhận $B T / K$ vector mỗi lô; với $B = 32$ đoạn, $T = 50$ khung và $K = 1024$ thì chỉ khoảng 1,6. Ngưỡng mã chết ở \cref{eq:dead-code} phải đặt thấp hơn con số này, nếu không phần lớn sổ mã bị khởi tạo lại liên tục.
-  \item \textbf{Mức sử dụng thực tế:} số bit thực dùng là entropy $H_m \le \log_2 K$. Codec tích chập của đề tài dùng trung bình 3,0 / 6,3 / 8,1 bit trên 10 bit mỗi tầng (C16 / C32 / C64, \cref{tab:codec-results}): $K = 1024$ còn dư với mô hình nhỏ, nên tăng $K$ không có lợi trước khi tăng năng lực của encoder.
+  \item \textbf{Một tầng lớn tốt hơn nhiều tầng nhỏ, nhưng đắt theo hàm mũ:} ở cùng 10 bit/vector trên dạng sóng ($D = 8$), VQ một tầng $K = 1024$ đạt 16,1\,dB còn RVQ 5 tầng $K = 4$ chỉ đạt 11,1\,dB, nhưng chi phí tìm kiếm là 1024 so với 20 từ mã (\cref{fig:vq-vs-rvq}, \texttt{results/vq\_vs\_rvq.csv}). Vì vậy chọn $K$ lớn nhất mà phần cứng còn tìm kiếm được, rồi tăng bitrate bằng số tầng.
+  \item \textbf{Đủ dữ liệu cho mỗi từ mã:} sổ mã học bằng EMA nên mỗi từ mã phải được gán đủ thường xuyên. Một lô có $B T$ vector, trung bình mỗi từ mã nhận $B T / K$ vector mỗi lô; với $B = 32$ đoạn, $T = 50$ khung và $K = 1024$ thì chỉ khoảng 1,6. Số đếm EMA $N_{m,k}$ của một từ mã được dùng ở mức trung bình vì thế cũng chỉ quanh 1,6, thấp hơn ngưỡng mã chết 2 lấy theo EnCodec \cref{eq:dead-code}: các từ mã ít dùng hơn trung bình liên tục bị thay. Ablation trên codec thu nhỏ cho thấy ngưỡng quá cao so với số lượt chọn mỗi lô có hại (ngưỡng 0,5 hồi sinh 898 lần và mất 0,5\,dB ở 8 tầng, \cref{tab:ablation-results}); với codec tích chập, nhóm chưa thử hạ ngưỡng hoặc tăng kích thước lô.
+  \item \textbf{Mức sử dụng thực tế:} số bit thực dùng là entropy $H_m \le \log_2 K$. Ở các mô hình ban đầu (học với mel loss, latent suy biến), entropy trung bình chỉ 3,0 / 6,3 / 8,1 bit trên 10 bit (C16 / C32 / C64, \cref{tab:codec-results}). Sau khi sửa huấn luyện, C32\_v5b dùng 7,9--9,4 bit mỗi tầng, trung bình 9,2 bit (\cref{tab:codec-v5}, \texttt{results/snqr\_v5b.csv}): sổ mã $K = 1024$ được dùng gần hết, nên $K$ không phải điểm nghẽn của mô hình hiện tại.
 \end{itemize}
 Đề tài chọn $K = 1024$ (10 bit/tầng), cùng giá trị với SoundStream và EnCodec: đủ lớn để mỗi tầng mang nhiều bit, đủ nhỏ để tìm kiếm bằng một phép nhân ma trận trên GPU.
 
-\subsection{Chiều vector $D$}
+\subsection{Chiều vector \texorpdfstring{$D$}{D}}
 
 \begin{itemize}
-  \item \textbf{Trần của autoencoder:} $D$ là số chiều của nút thắt. $D$ quá nhỏ thì encoder buộc phải bỏ thông tin trước cả khi lượng tử, làm thấp trần $\mathrm{SNR}_{\mathrm{AE}}$ ở \cref{eq:snr-combine}.
-  \item \textbf{Số bit trên mỗi chiều:} mỗi tầng chỉ có $\log_2K/D$ bit cho một chiều, nên độ lợi lý tưởng mỗi tầng là $6{,}02\log_2K/D$\,dB (\cref{eq:rvq-rate-per-sample}). Với cùng số bit, $D$ lớn hơn làm mỗi chiều được ít bit hơn, đổi lại khai thác được nhiều tương quan hơn: trên dạng sóng ở 4 bit/mẫu, $D = 4$ đạt 21,9\,dB, $D = 8$ đạt 26,7\,dB, nhưng $D = 16$ giảm còn 25,1\,dB (\cref{tab:sqnr-bits}). Tồn tại một $D$ tối ưu ở giữa.
-  \item \textbf{Latent có số chiều nội tại thấp:} với $D = 128$, độ lợi lý tưởng chỉ $6{,}02\cdot10/128 \approx 0{,}47$\,dB mỗi tầng nếu các chiều độc lập, nhưng tầng đầu của codec tích chập đã cho SQNR latent 21--39\,dB (\cref{tab:codec-results}). Lý do: encoder dồn năng lượng vào ít hướng, giống lợi mã hóa biến đổi, nên $D$ danh nghĩa lớn không làm lãng phí bit.
-  \item \textbf{Bộ nhớ:} sổ mã có $n_qKD$ số; với $n_q = 16$, $K = 1024$, $D = 128$ là khoảng 2,1 triệu số (8\,MB), phải lưu ở cả hai đầu.
+  \item \textbf{Trần của autoencoder:} $D$ là số chiều của nút thắt. $D$ quá nhỏ thì encoder buộc phải bỏ thông tin trước cả khi lượng tử, làm thấp trần $\mathrm{SNR}_{\mathrm{AE}}$ ở \cref{eq:snr-combine}. Ablation trên codec thu nhỏ xác nhận điều này: giảm $D$ từ 16 xuống 8 kéo trần từ 13,8 xuống 8,3\,dB và SNR 8 tầng từ 11,1 xuống 7,7\,dB, còn tăng lên 32 chỉ thêm 0,2\,dB ở 8 tầng (\cref{tab:ablation-results}).
+  \item \textbf{Số bit trên mỗi chiều:} mỗi tầng chỉ có $\log_2K/D$ bit cho một chiều, nên độ lợi lý tưởng mỗi tầng là $6{,}02\log_2K/D$\,dB \cref{eq:rvq-rate-per-sample}. Với cùng số bit, $D$ lớn hơn làm mỗi chiều được ít bit hơn, đổi lại khai thác được nhiều tương quan hơn: trên dạng sóng ở 4 bit/mẫu, $D = 4$ đạt 21,9\,dB, $D = 8$ đạt 26,7\,dB, nhưng $D = 16$ giảm còn 25,1\,dB (\cref{tab:sqnr-bits}). Tồn tại một $D$ tối ưu ở giữa.
+  \item \textbf{Latent có số chiều nội tại thấp:} với $D = 128$, độ lợi lý tưởng chỉ $6{,}02\cdot10/128 \approx 0{,}47$\,dB mỗi tầng nếu các chiều độc lập, nhưng tầng đầu của C32\_v5b đã cho SQNR latent 15,9\,dB và 16 tầng cho 30,7\,dB (\cref{tab:codec-v5}). Lý do: encoder dồn năng lượng vào ít hướng, giống lợi mã hóa biến đổi, nên $D$ danh nghĩa lớn không làm lãng phí bit.
+  \item \textbf{Bộ nhớ:} sổ mã có $n_qKD$ số; với $n_q = 16$, $K = 1024$, $D = 128$ là khoảng 2,1 triệu số (8\,MB ở float32), phải lưu ở cả hai đầu.
 \end{itemize}
-Đề tài dùng $D = 128$ theo EnCodec cho codec tích chập, và $D = 16$ cho codec MLP thu nhỏ; ảnh hưởng của $D$ được khảo sát bằng ablation $D \in \{8, 16, 32\}$ (\cref{tab:eval-ablation}).
+Đề tài dùng $D = 128$ theo EnCodec cho codec tích chập, và $D = 16$ cho codec MLP thu nhỏ. Ảnh hưởng của $D$ mới được khảo sát trên codec thu nhỏ ($D \in \{8, 16, 32\}$); với codec tích chập, $D = 128$ chưa được so với giá trị khác.
 
-\subsection{Số tầng $n_q$}
+\subsection{Số tầng \texorpdfstring{$n_q$}{nq}}
 
 \begin{itemize}
-  \item \textbf{Độ lợi giảm dần:} mỗi tầng thêm $\log_2K$ bit nhưng độ lợi giảm theo tầng. Trên dạng sóng ($D = 8$, $K = 256$) độ lợi giảm từ 5,96\,dB ở tầng 2 xuống 1,15\,dB ở tầng 8 (\cref{fig:rvq-stage-gain}); trong latent của codec tích chập C32, SQNR tăng từ 39,1\,dB (1 tầng) lên 47,5\,dB (4 tầng), 51,1\,dB (8 tầng) và chỉ 53,1\,dB ở 16 tầng: tám tầng cuối, tức một nửa bitrate, chỉ thêm 2\,dB.
-  \item \textbf{Trần autoencoder quyết định điểm dừng:} theo \cref{eq:snr-combine}, thêm tầng chỉ có ích khi $\mathrm{SNR}_q$ còn thấp hơn hoặc xấp xỉ $\mathrm{SNR}_{\mathrm{AE}}$. Khi $\mathrm{SNR}_q$ vượt trần khoảng 10\,dB, sai số lượng tử chỉ còn đóng góp dưới 10\,\% sai số đầu ra và các tầng tiếp theo là lãng phí bit. Đây chính là tình huống của codec tích chập hiện tại: SQNR latent 35--53\,dB trong khi encoder--decoder chưa tái tạo được dạng sóng, nên ViSQOL không đổi từ $n_q = 0$ đến 16 (\cref{fig:codec-nq}).
+  \item \textbf{Độ lợi giảm dần:} mỗi tầng thêm $\log_2K$ bit nhưng độ lợi giảm theo tầng. Trên dạng sóng ($D = 8$, $K = 256$) độ lợi giảm từ 5,96\,dB ở tầng 2 xuống 1,15\,dB ở tầng 8 (\cref{fig:rvq-stage-gain}). Trong C32\_v5b, SQNR latent tăng từ 15,9\,dB (1 tầng) lên 21,0\,dB (4 tầng), 25,0\,dB (8 tầng) và 30,7\,dB (16 tầng), còn SNR đầu ra tăng từ 2,61 lên 5,84, 7,01 và 7,67\,dB: tám tầng cuối, tức một nửa bitrate (4\,kbps), chỉ thêm 0,66\,dB SNR.
+  \item \textbf{Trần autoencoder quyết định điểm dừng:} theo \cref{eq:snr-combine}, thêm tầng chỉ có ích khi $\mathrm{SNR}_q$ còn thấp hơn hoặc xấp xỉ $\mathrm{SNR}_{\mathrm{AE}}$. Khi $\mathrm{SNR}_q$ vượt trần khoảng 10\,dB, sai số lượng tử chỉ còn đóng góp dưới 10\,\% sai số đầu ra và các tầng tiếp theo gần như lãng phí bit. Với C32\_v5b (trần 7,85\,dB), thay số đo vào \cref{eq:snr-combine} cho $\mathrm{SNR}_q \approx 14{,}5$\,dB ở 8 tầng và $\approx 21{,}4$\,dB ở 16 tầng, tức lượng tử chiếm khoảng 18\,\% rồi 4\,\% năng lượng sai số đầu ra: từ khoảng 8 tầng trở đi, giới hạn là encoder--decoder chứ không phải RVQ. Trường hợp cực đoan là các mô hình ban đầu: SQNR latent 21--53\,dB nhưng SNR khi bỏ lượng tử vẫn âm, nên ViSQOL không đổi từ $n_q = 0$ đến 16 (\cref{fig:codec-nq}).
   \item \textbf{Chọn lúc suy luận:} nhờ quantizer dropout (\cref{sec:rvq-training}) một mô hình phục vụ mọi $n_q$ trong tập huấn luyện $\{1, 2, 4, 8, 16\}$; $n_q$ được chọn theo băng thông kênh truyền, mỗi tầng 0,5\,kbps.
 \end{itemize}
+
+\Cref{tab:choose-params} tóm tắt các lựa chọn và căn cứ tương ứng.
 
 \begin{table}[h]
 \centering
@@ -44,9 +46,9 @@ với $S$ là tích các bước của encoder. Với $f_s = 16$\,kHz, $S = 320$
 Tham số & Giá trị & Căn cứ \\
 \midrule
 Bước encoder $S$ & 320 & 50 khung/s: mỗi tầng chỉ tốn $50\log_2K$ bit/s \\
-Kích thước sổ mã $K$ & 1024 & 10 bit/tầng; tìm kiếm $O(KD)$ chấp nhận được; entropy đo được 3--8 bit chưa bão hòa \\
-Chiều vector $D$ & 128 & Đủ rộng để không chặn trần autoencoder; latent có số chiều nội tại thấp nên tầng đầu vẫn cho SQNR 21--39\,dB \\
-Số tầng $n_q$ & 1, 2, 4, 8, 16 & 0,5--8\,kbps; độ lợi mỗi tầng giảm dần; dừng khi $\mathrm{SNR}_q$ vượt trần autoencoder \\
+Kích thước sổ mã $K$ & 1024 & 10 bit/tầng; tìm kiếm $O(KD)$ chấp nhận được; C32\_v5b dùng trung bình 9,2 bit/tầng \\
+Chiều vector $D$ & 128 & Theo EnCodec; đủ rộng để không chặn trần autoencoder; latent có số chiều nội tại thấp nên tầng đầu vẫn cho SQNR 15,9\,dB \\
+Số tầng $n_q$ & 1, 2, 4, 8, 16 & 0,5--8\,kbps; độ lợi mỗi tầng giảm dần; từ 8 tầng, SNR đã sát trần autoencoder \\
 \bottomrule
 \end{tabular}
 \end{table}

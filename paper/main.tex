@@ -1,0 +1,271 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T5]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[vietnamese]{babel}
+\usepackage{amsmath,amssymb,graphicx,booktabs,cite,url}
+\graphicspath{{figures/}}
+
+\DeclareMathOperator*{\argmin}{arg\,min}
+\newcommand{\sg}{\operatorname{sg}}
+
+\begin{document}
+
+\title{Mã hóa âm thanh bằng mạng neural sử dụng lượng tử hóa vector dư (RVQ)}
+
+\author{%
+\IEEEauthorblockN{Nguyễn Hồng Phúc (20233581), Nguyễn Phú Cường (20233293), Trần Thành Đạt (20233312)}
+\IEEEauthorblockA{Trường Điện -- Điện tử, Đại học Bách khoa Hà Nội\\
+Học phần: Hệ thống viễn thông (Mã lớp 173865) -- GVHD: PGS. TS. Phạm Thành Chuyên}
+}
+
+\maketitle
+
+\begin{abstract}
+Bài báo trình bày bộ mã hóa tiếng nói đơn kênh $16$~kHz sử dụng mạng tích chập 1D, LSTM và lượng tử hóa vector dư (Residual Vector Quantization -- RVQ). Mô hình dùng $16$ tầng RVQ, mỗi tầng $1\,024$ từ mã, hỗ trợ tốc độ bit danh định $0{,}5$--$8$~kbps nhờ kỹ thuật quantizer dropout. Phương án huấn luyện hai giai đoạn --- khởi động autoencoder chỉ với sai số $L_1$ rồi học đồng thời cùng RVQ --- khắc phục hiện tượng không học dạng sóng trong các cấu hình khảo sát. Mô hình tốt nhất \texttt{C32\_v5b} đạt SNR $2{,}61$/$5{,}84$/$7{,}67$~dB tại $0{,}5$/$2$/$8$~kbps trên tập đánh giá $200$ câu được báo cáo, và ViSQOL đạt $2{,}15$ tại $8$~kbps trên $3$ câu của một người nói. Kết quả cho thấy khả năng điều chỉnh linh hoạt tốc độ bit trên một mô hình duy nhất, đồng thời làm rõ hạn chế về chất lượng cảm nhận và quy mô đánh giá.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Mã hóa âm thanh mạng neural, lượng tử hóa vector dư (RVQ), quantizer dropout, nén tiếng nói tốc độ thấp, ViSQOL.
+\end{IEEEkeywords}
+
+%==============================================================================
+\section{Giới thiệu}\label{sec:intro}
+%==============================================================================
+
+Nén tiếng nói là bài toán nền tảng trong thông tin vô tuyến băng hẹp và lưu trữ đa phương tiện. Tiếng nói băng rộng $f_s = 16$~kHz, lượng tử hóa đều $16$~bit/mẫu (PCM) đòi hỏi $256$~kbps. Các chuẩn kinh điển như luật $\mu$ G.711~\cite{itu1988g711}, ADPCM G.726~\cite{itu1990g726} hay chuẩn lai ghép Opus~\cite{valin2012opus} ($6$--$510$~kbps) giảm mạnh tốc độ bit nhưng suy giảm chất lượng rõ rệt khi hạ xuống vùng siêu thấp dưới $6$~kbps, đặc biệt khoảng $0{,}5$--$3$~kbps.
+
+Hướng tiếp cận \emph{codec âm thanh mạng neural đầu--cuối} tự học đồng thời phép phân tích (encoder) và tổng hợp dạng sóng (decoder) từ dữ liệu. Từ nền tảng VQ-VAE~\cite{vandenoord2017vqvae}, SEANet~\cite{tagliasacchi2020seanet} và lượng tử hóa vector dư (RVQ)~\cite{juang1982multiple,gersho1992vector}, SoundStream~\cite{zeghidour2021soundstream} cho thấy một mô hình duy nhất dùng RVQ kèm quantizer dropout có thể hoạt động co giãn $3$--$18$~kbps (chất lượng tại $3$~kbps vượt Opus $12$~kbps trong thử nghiệm nghe chủ quan); EnCodec~\cite{defossez2022encodec} mở rộng lên $1{,}5$--$24$~kbps với LSTM và bộ phân biệt đa độ phân giải; còn DAC~\cite{kumar2023dac} đạt tỷ lệ nén xấp xỉ $90\times$ ở $44{,}1$~kHz ($\approx 8$~kbps).
+
+Nghiên cứu này hướng tới cài đặt và kiểm chứng định lượng một codec tiếng nói neural $16$~kHz dùng RVQ trên tập LibriSpeech~\cite{panayotov2015librispeech} cho dải tốc độ bit danh định $0{,}5$--$8$~kbps trong điều kiện tài nguyên hạn chế (một GPU $8$~GB). Ba đóng góp chính của bài báo gồm:
+\begin{itemize}
+    \item Kiểm chứng định lượng bằng MATLAB ưu thế của VQ/RVQ so với PCM ở tốc độ bit thấp và đánh đổi chất lượng--kích thước sổ mã giữa VQ đơn tầng và RVQ.
+    \item Xây dựng và huấn luyện codec tích chập 1D kết hợp LSTM và RVQ $16$ tầng bằng PyTorch; chẩn đoán lỗi hàm mất mát phổ mel không học dạng sóng và khắc phục bằng huấn luyện hai giai đoạn chỉ dùng chuẩn $L_1$.
+    \item Đánh giá khách quan theo SNR, SI-SNR, entropy sổ mã, ViSQOL~\cite{chinen2020visqol} kèm so sánh thăm dò với các phương pháp cơ sở, khảo sát ablation và triển khai suy luận theo đoạn bằng MATLAB thuần.
+\end{itemize}
+
+Phần còn lại gồm: Mục~\ref{sec:system} trình bày mô hình hệ thống và bài toán; Mục~\ref{sec:method} trình bày phương pháp RVQ và huấn luyện; Mục~\ref{sec:results} báo cáo kết quả mô phỏng, demo và thảo luận; Mục~\ref{sec:conclusion} kết luận.
+
+%==============================================================================
+\section{Mô hình hệ thống và bài toán}\label{sec:system}
+%==============================================================================
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig1_system.pdf}
+\caption{Sơ đồ tổng thể hệ thống codec âm thanh mạng neural sử dụng RVQ $16$ tầng ($f_s = 16$~kHz, hop $S = 320$, $D = 128$, $K = 1\,024$, dải tốc độ bit danh định $0{,}5$--$8$~kbps). Mã: \texttt{paper/figures/fig1\_system.tex}.}
+\label{fig:system}
+\end{figure*}
+
+\subsection{Kiến trúc encoder--RVQ--decoder}
+
+Hình~\ref{fig:system} minh họa hệ thống codec thiết kế theo khung EnCodec~\cite{defossez2022encodec} rút gọn cho tiếng nói đơn kênh $f_s = 16$~kHz, gồm bộ mã hóa $E_\theta$, nút thắt lượng tử hóa $Q_{\mathrm{RVQ}}$ và bộ giải mã $G_\phi$. Đoạn dạng sóng đầu vào $\mathbf{x} \in \mathbb{R}^T$ được $E_\theta$ biến đổi thành chuỗi vector tiềm ẩn $\mathbf{Z} = [\mathbf{z}_1, \dots, \mathbf{z}_{T'}] \in \mathbb{R}^{D \times T'}$ qua: lớp tích chập 1D đầu vào ($C$ kênh cơ sở), bốn khối phần dư kèm giảm mẫu có bước trượt $(2, 4, 5, 8)$ (tổng bước nhảy $S = 2 \times 4 \times 5 \times 8 = 320$), mạng LSTM hai lớp và lớp tích chập cuối chiếu xuống chiều nút thắt $D = 128$. Với $S = 320$, tốc độ khung tiềm ẩn là $f_{\mathrm{frame}} = f_s / S = 50$~khung/s, tức các vector tiềm ẩn cách nhau $20$~ms. Các lớp tích chập dùng đệm hai phía nên mô hình hiện không nhân quả. Khối $Q_{\mathrm{RVQ}}$ gồm tối đa $M = 16$ tầng, mỗi tầng có sổ mã $\mathcal{C}_m = \{\mathbf{e}_{m,1}, \dots, \mathbf{e}_{m,K}\} \subset \mathbb{R}^D$ với $K = 1\,024$. Phía thu tra sổ mã, cộng dồn $n_q$ từ mã để nhận $\hat{\mathbf{z}}_t$ rồi đưa qua $G_\phi$ đối xứng gương (LSTM hai lớp và bốn khối tăng mẫu bước trượt $8, 5, 4, 2$) tái tạo dạng sóng $\hat{\mathbf{x}}$. Mọi lớp tích chập dùng chuẩn hóa trọng số; hàm kích hoạt ELU được bố trí tại các vị trí quy định trong khối mạng. Nhóm khảo sát ba cỡ $C \in \{16, 32, 64\}$ ứng với $\approx 3{,}95$; $14{,}85$ và $57{,}52$~triệu tham số encoder--decoder; sổ mã RVQ chiếm $\approx 8$~MiB (float32), cập nhật bằng EMA nên không tính vào tham số tối ưu bằng gradient.
+
+\subsection{Tốc độ bit, giả thiết kênh và phát biểu bài toán}
+
+Với mã hóa độ dài cố định $\log_2 K = 10$~bit cho mỗi chỉ số, tốc độ bit danh định khi truyền $n_q$ tầng là
+\begin{equation}\label{eq:bitrate}
+    R = n_q \cdot \log_2 K \cdot \frac{f_s}{S} \quad (\text{bit/s}).
+\end{equation}
+Tại $f_s = 16$~kHz, $S = 320$ và $K = 1\,024$, mỗi tầng đóng góp $0{,}5$~kbps; tập cấu hình $n_q \in \mathcal{Q} = \{1, 2, 4, 8, 16\}$ ứng với $0{,}5$; $1$; $2$; $4$ và $8$~kbps. Nếu xét phân bố thực nghiệm $\hat{p}_m(k)$ của chỉ số tại tầng $m$, entropy biên $H_m = -\sum_{k=1}^{K}\hat{p}_m(k)\log_2\hat{p}_m(k)$ cho độ bối rối $\mathrm{PPL}_m = 2^{H_m}$ và tốc độ bit ước tính khi mã hóa entropy lý tưởng độc lập từng tầng là $R_{\mathrm{ent}} = f_{\mathrm{frame}}\sum_{m=1}^{n_q} H_m \le R$.
+
+Trong Hình~\ref{fig:system}, bài toán chỉ xét mã hóa nguồn với kênh truyền không lỗi: chuỗi chỉ số rời rạc được truyền nguyên vẹn sang phía thu, chưa mô phỏng nhiễu kênh hay mất gói. Mục tiêu là tìm đồng thời tham số mạng $(\theta, \phi)$ và tập sổ mã $\{\mathcal{C}_m\}_{m=1}^M$ nhằm tối thiểu hóa kỳ vọng méo tái tạo trên toàn bộ các mức bitrate danh định $n_q \in \mathcal{Q}$:
+\begin{equation}\label{eq:opt-goal}
+    \min_{\theta,\phi,\{\mathcal{C}_m\}} \; \mathbb{E}_{\mathbf{x},\, n_q \sim \mathcal{U}(\mathcal{Q})}\!\left[ \mathcal{L}\big(\mathbf{x}, G_\phi(Q_{\mathrm{RVQ}}^{(n_q)}(E_\theta(\mathbf{x})))\big) \right].
+\end{equation}
+
+Để tách sai số kiến trúc autoencoder $e_{\mathrm{AE}} = \mathbf{x} - G_\phi(\mathbf{z})$ với sai số lượng tử sau giải mã $e_q = G_\phi(\mathbf{z}) - G_\phi(\hat{\mathbf{z}})$, khi tích chéo giữa hai lỗi không đáng kể, nghịch đảo SNR tuyến tính xấp xỉ cộng được:
+\begin{equation}\label{eq:snr-combine}
+    \frac{1}{\mathrm{SNR}_{\mathrm{ra}}} \approx \frac{1}{\mathrm{SNR}_{\mathrm{AE}}} + \frac{1}{\mathrm{SNR}_{q}},
+\end{equation}
+với $\mathrm{SNR}_{\mathrm{AE}}$ đo ở chế độ không lượng tử ($n_q = 0$) và $\mathrm{SNR}_q$ tính từ $e_q$ trong miền dạng sóng. Hệ thống được đánh giá bằng SNR, SNR phân đoạn (segSNR, khung $20$~ms, cắt $[-10, 35]$~dB), SI-SNR, SQNR không gian ẩn $10\log_{10}(\|\mathbf{Z}\|_F^2/\|\mathbf{Z}-\hat{\mathbf{Z}}\|_F^2)$ và ViSQOL v3 chế độ tiếng nói (thang MOS-LQO $1$--$5$)~\cite{chinen2020visqol}.
+
+%==============================================================================
+\section{Phương pháp xử lý bài toán}\label{sec:method}
+%==============================================================================
+
+\subsection{Lượng tử hóa vector dư (RVQ)}\label{sec:method-rvq}
+
+Trong lượng tử hóa vector (VQ) đơn tầng~\cite{gersho1992vector} huấn luyện bằng $k$-means++~\cite{arthur2007kmeanspp}, ngân sách $B$ bit mỗi vector đòi hỏi sổ mã kích thước $K = 2^B$, khiến bộ nhớ và chi phí tìm kiếm bùng nổ theo hàm mũ khi $B$ lớn (ví dụ $B = 10$--$160$~bit/khung). RVQ~\cite{juang1982multiple,gersho1992vector} phân rã phép lượng tử thành $n_q$ tầng nối tiếp. Khởi đầu với $\mathbf{r}_0 = \mathbf{z}$, ở từng tầng $m = 1, \dots, n_q$:
+\begin{align}
+    k_m &= \argmin_{k \in \{1,\dots,K\}} \left\|\mathbf{r}_{m-1} - \mathbf{e}_{m,k}\right\|_2^2, \label{eq:rvq-idx}\\
+    \mathbf{q}_m &= \mathbf{e}_{m, k_m}, \qquad \mathbf{r}_m = \mathbf{r}_{m-1} - \mathbf{q}_m. \label{eq:rvq-res}
+\end{align}
+Vector tái tạo là tổng cộng dồn $\hat{\mathbf{z}} = \sum_{m=1}^{n_q} \mathbf{q}_m$ với sai số $\mathbf{z} - \hat{\mathbf{z}} = \mathbf{r}_{n_q}$. Nhờ đó, RVQ biểu diễn tối đa $K^{n_q}$ tổ hợp chỉ số với chi phí lưu trữ và tìm kiếm vét cạn chỉ là $\mathcal{O}(n_q K D)$. Trong các kết quả thực nghiệm được báo cáo, sai số giảm khi tăng số tầng (tuy đây không phải bảo đảm cho mọi sổ mã bất kỳ), cho phép cắt bớt tầng trực tiếp trên luồng chỉ số. Hình~\ref{fig:rvq2d} minh họa trực quan RVQ ba tầng trên dữ liệu 2D giả lập.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig2_rvq_2d.pdf}
+\caption{Minh họa RVQ ba tầng ($K = 4$ từ mã mỗi tầng) trên $4\,000$ điểm 2D giả lập: (a) dữ liệu và sổ mã tầng $1$; (b), (c) phần dư sau một và hai tầng cùng sổ mã kế tiếp; (d) dữ liệu gốc và tái tạo sau ba tầng. Các ô dùng giới hạn trục riêng. Mã: \texttt{paper/code/fig2\_rvq\_2d.m}.}
+\label{fig:rvq2d}
+\end{figure}
+
+\subsection{Hàm mất mát và cơ chế huấn luyện đầu--cuối}\label{sec:method-train}
+
+Hàm mục tiêu huấn luyện gồm thành phần tái tạo (tham khảo EnCodec~\cite{defossez2022encodec}, không dùng bộ phân biệt GAN trong phạm vi nghiên cứu) và thành phần cam kết (commitment loss)~\cite{vandenoord2017vqvae}:
+\begin{equation}\label{eq:loss-rec}
+    \mathcal{L}_{\mathrm{rec}}(\mathbf{x}, \hat{\mathbf{x}}) = \lambda_t \frac{1}{T}\|\mathbf{x} - \hat{\mathbf{x}}\|_1 + \lambda_f \sum_{i=5}^{11}\!\Big(\overline{|S_i(\mathbf{x}) - S_i(\hat{\mathbf{x}})|} + \overline{\big(S_i(\mathbf{x}) - S_i(\hat{\mathbf{x}})\big)^2}\Big),
+\end{equation}
+\begin{equation}\label{eq:loss-cmt}
+    \mathcal{L}_{\mathrm{cmt}} = \frac{1}{n_q T' D}\sum_{t=1}^{T'}\sum_{m=1}^{n_q}\left\|\mathbf{r}_{t,m-1} - \sg(\mathbf{q}_{t,m})\right\|_2^2,
+\end{equation}
+trong đó $S_i$ là phổ mel $64$ băng (biên độ bình phương, cửa sổ STFT $2^i$ mẫu, bước $2^i/4$), gạch ngang là trung bình trên mọi phần tử. Công thức~(\ref{eq:loss-cmt}) lấy trung bình theo $n_q$ tầng áp dụng cho các phiên sửa lỗi bật tùy chọn \texttt{--cmt\_mean} với $\lambda_{\mathrm{cmt}} = 1$; các phiên ban đầu dùng tổng commitment qua các tầng.
+
+Để huấn luyện mạng đầu--cuối qua toán tử rời rạc~(\ref{eq:rvq-idx}), bốn kỹ thuật được kết hợp:
+\begin{enumerate}
+    \item \textbf{Truyền thẳng gradient (STE)~\cite{bengio2013estimating,vandenoord2017vqvae}:} Đưa vào decoder $\hat{\mathbf{z}}_t^{\mathrm{STE}} = \mathbf{z}_t + \sg(\hat{\mathbf{z}}_t - \mathbf{z}_t)$, giữ đúng giá trị rời rạc khi lan truyền xuôi và sao chép trực tiếp gradient sang $\mathbf{z}_t$ khi lan truyền ngược.
+    \item \textbf{Cập nhật EMA và hồi sinh mã chết~\cite{razavi2019vqvae2,defossez2022encodec}:} Sổ mã được khởi tạo bằng $10$ vòng $k$-means trên lô đầu tiên và cập nhật trung bình trượt hàm mũ với hệ số suy giảm $\gamma = 0{,}99$ (làm trơn Laplace $\varepsilon = 10^{-5}$); các từ mã có số đếm mượt dưới ngưỡng ($2$ cho codec tích chập; $0{,}05$ cho codec MLP thu nhỏ) được tái khởi tạo bằng phần dư lấy mẫu ngẫu nhiên trong lô.
+    \item \textbf{Quantizer dropout~\cite{zeghidour2021soundstream}:} Mỗi lô huấn luyện ($B = 32$ đoạn dài $1$~s, chuẩn hóa đỉnh và nhân hệ số ngẫu nhiên trong $[0{,}3;\,0{,}95]$) chọn ngẫu nhiên đồng đều một giá trị $n_q \in \{1, 2, 4, 8, 16\}$ để một mô hình duy nhất hoạt động trên nhiều tốc độ bit.
+    \item \textbf{Tối ưu hóa:} Cập nhật $(\theta, \phi)$ bằng Adam~\cite{kingma2015adam} với $\eta = 3 \times 10^{-4}$, $\beta_1 = 0{,}5$, $\beta_2 = 0{,}9$.
+\end{enumerate}
+
+\subsection{Chọn tham số và huấn luyện hai giai đoạn}\label{sec:method-params}
+
+Các tham số $(K, D, M) = (1\,024, 128, 16)$ được chọn theo kiến trúc tham chiếu~\cite{defossez2022encodec} để đáp ứng dải $0{,}5$--$8$~kbps tại $50$~khung/s. Với $B = 32$ đoạn và $T' = 50$ khung, số vector trung bình mỗi từ mã trong một lô chỉ là $BT'/K \approx 1{,}6$, hơi nhỏ hơn ngưỡng mã chết $2$. Ngoài ra, khi huấn luyện một giai đoạn có thành phần phổ mel ($\lambda_f > 0$) mà không có GAN, autoencoder gặp hiện tượng không học được pha dạng sóng, còn tăng mạnh $\lambda_t$ dễ làm mô hình sụp về cực tiểu im lặng $\hat{\mathbf{x}} = \mathbf{0}$ khi sổ mã chưa hội tụ.
+
+Để khắc phục, nhóm áp dụng \textbf{huấn luyện hai giai đoạn chỉ dùng $L_1$} ($\lambda_t = 1$, $\lambda_f = 0$):
+\begin{itemize}
+    \item \textbf{Giai đoạn 1 (khởi động autoencoder):} Tắt khối RVQ và không tính $\mathcal{L}_{\mathrm{cmt}}$, huấn luyện $3\,000$ bước chỉ với $\mathcal{L}_{\mathrm{time}}$ để thoát cực tiểu im lặng và bám sát dạng sóng.
+    \item \textbf{Giai đoạn 2 (huấn luyện cùng RVQ):} Bật RVQ (khởi tạo $k$-means trên biểu diễn tiềm ẩn đã học), bật \texttt{--cmt\_mean} và quantizer dropout rồi tiếp tục huấn luyện đầu--cuối.
+\end{itemize}
+
+%==============================================================================
+\section{Kết quả mô phỏng và thảo luận}\label{sec:results}
+%==============================================================================
+
+Toàn bộ thí nghiệm dùng dữ liệu tiếng nói $16$~kHz từ LibriSpeech~\cite{panayotov2015librispeech}, luôn tách riêng người nói giữa huấn luyện và kiểm thử. RVQ cổ điển, đánh giá cơ sở, ablation và demo chạy trên MATLAB; codec tích chập huấn luyện bằng PyTorch trên GPU RTX 4060 ($8$~GB).
+
+\subsection{SQNR theo số bit và so sánh VQ với RVQ}\label{sec:res-sqnr}
+
+Hình~\ref{fig:sqnr_bits} trình bày kết quả quét SQNR trên $300$ câu huấn luyện và $20$ câu kiểm thử (\texttt{dev-clean}); Hình~\ref{fig:vq_vs_rvq} dùng thí nghiệm riêng với $400$ câu huấn luyện và $40$ câu kiểm thử, đều chia theo người nói.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig3_sqnr_bits.pdf}
+\caption{SQNR theo số bit trên mẫu $R$ của PCM đều, VQ đơn tầng ($D \in \{2, 4, 8\}$) và RVQ với các cấu hình $(D, K) \in \{(8, 256), (16, 256), (4, 16)\}$ trên dữ liệu tiếng nói LibriSpeech. Mã: \texttt{paper/code/fig3\_sqnr\_bits.m}.}
+\label{fig:sqnr_bits}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig4_vq_vs_rvq.pdf}
+\caption{SNR và số từ mã lưu trữ (thang log) của VQ đơn tầng và RVQ theo ngân sách bit trên vector dạng sóng $D = 8$. Mã: \texttt{paper/code/fig4\_vq\_vs\_rvq.m}.}
+\label{fig:vq_vs_rvq}
+\end{figure}
+
+Trên Hình~\ref{fig:sqnr_bits}, PCM đều khớp đường lý thuyết $6{,}02\,b + 4{,}77 - 20\log_{10}(A/\sigma)$ (hệ số đỉnh $A/\sigma \approx 13$) và chỉ đạt $-13{,}9$~dB tại $R = 1$~bit/mẫu. Ở cùng $1$~bit/mẫu, VQ đơn tầng $D = 8, K = 256$ (tương đương RVQ $1$ tầng) đạt $13{,}7$~dB, vượt PCM $27{,}6$~dB nhờ khai thác tương quan và mật độ biên độ tiếng nói. Cấu hình RVQ $D = 16, K = 256$ ($n_q = 2$) đạt $13{,}69$~dB tại $1$~bit/mẫu (gần mức $13{,}67$~dB của $D = 8, n_q = 1$) và $25{,}10$~dB tại $4$~bit/mẫu so với $26{,}70$~dB của $D = 8, n_q = 4$ (so sánh này đồng thời thay đổi chiều và số tầng). Độ lợi mỗi tầng RVQ ($D = 8, K = 256$) giảm dần từ $5{,}96$~dB (tầng $2$) xuống $1{,}15$~dB (tầng $8$); tại $R = 8$~bit/mẫu, PCM ($31{,}7$~dB) tiến sát RVQ $D = 8$ ($33{,}7$~dB) và vượt $D = 4$ ($28{,}7$~dB), khẳng định ưu thế của lượng tử hóa vector nằm ở vùng tốc độ bit thấp. Trên $40$ câu kiểm thử, RVQ dạng sóng $D = 8, K = 256$ tăng SNR từ $13{,}38$~dB ($16$~kbps) lên $34{,}81$~dB ($128$~kbps) với dư địa entropy $27$--$29\%$.
+
+Hình~\ref{fig:vq_vs_rvq} đối chiếu VQ đơn tầng và RVQ trên vector dạng sóng $D = 8$: ở ngân sách $10$~bit/vector, VQ ($K = 1\,024$) đạt $16{,}1$~dB, cao hơn $5$~dB so với RVQ $5$ tầng ($K = 4$, $11{,}1$~dB), nhưng phải lưu $1\,024$ từ mã so với $20$ từ mã. Vì chi phí VQ tăng theo hàm mũ $2^B$, RVQ là lựa chọn phù hợp trong thiết kế được khảo sát khi ngân sách đạt tới $160$~bit/khung.
+
+\subsection{Chẩn đoán mất mát và huấn luyện codec tích chập}\label{sec:res-codec}
+
+Khi huấn luyện ban đầu \texttt{C16}, \texttt{C32} ($20\,000$ bước) và \texttt{C64} ($10\,000$ bước) trên $4\,483$ câu \texttt{train-clean-100} với tổ hợp mất mát $\lambda_t = 0{,}1, \lambda_f = 1$ (không GAN), dù SQNR không gian ẩn đạt $21{,}0$--$53{,}1$~dB, SNR dạng sóng trên các cấu hình lượng tử đều âm (từ $-3{,}22$ đến $-2{,}19$~dB; riêng chế độ không lượng tử nằm từ $-3{,}22$ đến $-2{,}44$~dB) và SI-SNR xấp xỉ $-30$~dB. Tăng trực tiếp $\lambda_t = 10$ làm \texttt{C16} sụp về im lặng (SNR $\approx 0$~dB, SI-SNR $\approx -55$~dB). Chẩn đoán autoencoder \texttt{C16} không RVQ trong $3\,000$ bước cho thấy: cấu hình \texttt{E1} ($L_1 + \mathrm{mel}$) có tương quan chéo $-0{,}03$ và SNR $-2{,}44$~dB; cấu hình \texttt{F3} ($L_1 + 0{,}1\,\mathrm{mel}$) đạt tương quan $0{,}47$ và SNR $2{,}61$~dB; trong khi \texttt{F1} (chỉ dùng $L_1$) đạt ngay tương quan $0{,}82$ và SNR $5{,}92$~dB. Phổ mel không xác định duy nhất dạng sóng (chẳng hạn không phân biệt $\mathbf{x}$ và $-\mathbf{x}$); trong các cấu hình khảo sát, giảm hoặc bỏ thành phần mel cải thiện rõ khả năng tái tạo dạng sóng.
+
+Áp dụng huấn luyện hai giai đoạn chỉ với $L_1$ đã khắc phục hiện tượng không học dạng sóng trong các lần chạy được báo cáo (\texttt{C16\_v4}: $30\,000$ bước; \texttt{C32\_v4}: $20\,000$ bước trên $4\,483$ tệp). Khi kéo dài \texttt{C32\_v5} tới $100\,000$ bước với $\eta$ cố định, mô hình bất ổn sau bước $55\,000$ và sụp về im lặng (SI-SNR $\approx -54{,}5$~dB). Do đó, mô hình tốt nhất \texttt{C32\_v5b} tiếp tục từ điểm dừng bước $20\,000$ của \texttt{C32\_v4} và học thêm $20\,000$ bước trên đủ $28\,539$ tệp \texttt{train-clean-100}. Kết quả được tổng hợp trên Hình~\ref{fig:codec_training} và Bảng~\ref{tab:c32v5b}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig5_codec_training.pdf}
+\caption{SNR và SI-SNR theo số tầng $n_q$ của ba mô hình từ các phiên đánh giá được báo cáo trên $200$ câu \texttt{test-clean}; điểm \texttt{0 (AE)} trên trục hoành biểu diễn chế độ không lượng tử. Mã: \texttt{paper/code/fig5\_codec\_training.m}.}
+\label{fig:codec_training}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Kết quả của mô hình \texttt{C32\_v5b} theo số tầng $n_q$. SNR, SI-SNR và SQNR không gian ẩn là trung bình theo câu trên tập đánh giá $200$ câu \texttt{test-clean} được báo cáo; $H_{n_q}$ là entropy biên của chỉ số tại riêng tầng $n_q$ tính từ số đếm gộp toàn tập; ViSQOL là trung bình trên $3$ câu của một người nói.}
+\label{tab:c32v5b}
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}ccccccc@{}}
+\toprule
+$n_q$ & Bitrate & SNR & SI-SNR & SQNR ẩn & $H_{n_q}$ & ViSQOL \\
+ & (kbps) & (dB) & (dB) & (dB) & (bit) & (MOS-LQO) \\
+\midrule
+0 (AE) & -- & 7,85 & 6,61 & -- & -- & -- \\
+1 & 0,5 & 2,61 & $-1{,}60$ & 15,9 & 7,87 & 1,75 \\
+2 & 1,0 & 4,23 & 1,60 & 18,1 & 8,44 & -- \\
+4 & 2,0 & 5,84 & 4,06 & 21,0 & 9,22 & 2,00 \\
+8 & 4,0 & 7,01 & 5,59 & 25,0 & 9,42 & -- \\
+16 & 8,0 & 7,67 & 6,39 & 30,7 & 9,26 & 2,15 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cả ba mô hình sửa lỗi đều tăng đơn điệu SNR và SI-SNR theo $n_q$. Với \texttt{C32\_v5b}, từ $0{,}5$ lên $8$~kbps, SNR tăng từ $2{,}61$ lên $7{,}67$~dB và SI-SNR tăng từ $-1{,}60$ lên $6{,}39$~dB; tại một tầng, SQNR không gian ẩn đạt $15{,}93$~dB (nghiên cứu chưa đo chiều nội tại hay thực hiện ablation $D$ trên codec tích chập). So với \texttt{C32\_v4}, tại $8$~kbps \texttt{C32\_v5b} tăng $0{,}33$~dB SNR và $0{,}44$~dB SI-SNR; chênh lệch giữa ba mô hình phản ánh đồng thời thay đổi dung lượng mạng, dữ liệu và số bước huấn luyện. Tại $8$ và $16$ tầng, SNR của \texttt{C32\_v5b} lần lượt thấp hơn mốc không lượng tử ($7{,}85$~dB) khoảng $0{,}85$ và $0{,}19$~dB, cho thấy ở $8$~kbps sai số chủ yếu nằm ở encoder--decoder. Trên đủ $16$ tầng, entropy biên trung bình đạt $9{,}19$~bit/tầng (cực đại $9{,}43$~bit); nếu mã hóa lý tưởng độc lập từng tầng, tốc độ bit ước tính khoảng $7{,}35$~kbps (giảm $8{,}1\%$ so với $8$~kbps danh định; nghiên cứu chưa triển khai bộ mã entropy).
+
+\subsection{So sánh với các phương pháp cơ sở}\label{sec:res-baseline}
+
+Hình~\ref{fig:rate_quality} và Bảng~\ref{tab:baselines} đặt \texttt{C32\_v5b} cạnh các phương pháp cơ sở gồm PCM ($4$--$16$~bit), ADPCM ($2$--$5$~bit, cài đặt bằng bộ dự đoán LMS bậc $2$ và lượng tử thích nghi Jayant, không phải chuẩn G.726), luật $\mu$ ($8$~bit) và RVQ dạng sóng trên các điểm khảo sát $0{,}5$--$256$~kbps. Các phương pháp dùng cùng hàm đánh giá nhưng trung bình trên các tập câu khác nhau: codec neural dùng $3$ câu của một người nói (\texttt{test-clean}), còn các phương pháp cơ sở dùng $10$ câu của $8$ người nói (gồm $3$ câu trên). Ngoài ra, codec neural chuẩn hóa đỉnh về $0{,}9$ và bật căn trễ, trong khi các phương pháp cơ sở giữ nguyên mức âm gốc và tắt căn trễ; do đó so sánh này mang tính thăm dò và chưa thể quy toàn bộ chênh lệch chất lượng cho riêng phương pháp mã hóa.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig6_rate_quality.pdf}
+\caption{So sánh thăm dò SNR và ViSQOL theo tốc độ bit (thang log, $0{,}5$--$256$~kbps) trên \texttt{test-clean}: \texttt{C32\_v5b} trung bình $3$ câu của $1$ người nói; các phương pháp cơ sở (ADPCM, PCM, luật $\mu$, RVQ dạng sóng) trung bình $10$ câu của $8$ người nói. Mã: \texttt{paper/code/fig6\_rate\_quality.m}.}
+\label{fig:rate_quality}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\caption{So sánh thăm dò tại một số điểm hoạt động trên \texttt{test-clean} (\texttt{C32\_v5b} trung bình $3$ câu của $1$ người nói; các phương pháp cơ sở trung bình $10$ câu của $8$ người nói; khác tiền xử lý mức âm và chế độ căn trễ).}
+\label{tab:baselines}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Phương pháp & kbps & SNR (dB) & segSNR (dB) & ViSQOL \\
+\midrule
+\texttt{C32\_v5b} ($n_q = 4$) & 2 & 6,70 & 4,98 & 2,00 \\
+\texttt{C32\_v5b} ($n_q = 16$) & 8 & 9,05 & 7,44 & 2,15 \\
+RVQ dạng sóng ($n_q = 1$) & 16 & 11,1 & 8,0 & 3,09 \\
+ADPCM 2 bit & 32 & 14,6 & 17,6 & 4,19 \\
+RVQ dạng sóng ($n_q = 3$) & 48 & 19,7 & 16,4 & 4,09 \\
+PCM 4 bit & 64 & 7,4 & 2,9 & 2,32 \\
+PCM 8 bit & 128 & 28,8 & 18,7 & 4,31 \\
+Luật $\mu$ 8 bit & 128 & 37,7 & 33,0 & 4,88 \\
+RVQ dạng sóng ($n_q = 8$) & 128 & 34,8 & 28,4 & 4,86 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Trong nhóm cơ sở (có tốc độ bit từ $16$~kbps trở lên; nghiên cứu chưa đo các bộ mã hóa thoại truyền thống chuyên cho vùng bitrate rất thấp), ngưỡng $\mathrm{ViSQOL} \ge 4$ đạt được từ $32$~kbps với ADPCM ($4{,}19$), $48$~kbps với RVQ dạng sóng ($4{,}09$) và $128$~kbps với PCM $8$~bit ($4{,}31$). Tại $128$~kbps, luật $\mu$ ($4{,}88$) và RVQ $8$ tầng ($4{,}86$) đạt ViSQOL gần tương đương. Ở vùng $0{,}5$--$8$~kbps, \texttt{C32\_v5b} đạt SNR $6{,}70$ và $9{,}05$~dB trên $3$ câu khảo sát, nhưng ViSQOL ($2{,}00$ và $2{,}15$) vẫn thấp hơn rõ so với RVQ dạng sóng $16$~kbps ($3{,}09$) và thấp hơn cả mốc nhiễu trắng $10$~dB ($2{,}38$ trên cùng $3$ câu).
+
+\subsection{Demo mã hóa--giải mã trên MATLAB}\label{sec:res-demo}
+
+Trọng số \texttt{C32\_v5b} được xuất sang \texttt{codec\_C32\_v5b.mat} ($\approx 63$~MB) để chạy suy luận hoàn toàn bằng MATLAB thuần (đã kiểm chứng khớp PyTorch). Chương trình \texttt{demo\_live.m} ghi âm từ micro $16$~kHz, xử lý theo đoạn rồi phát lại (chưa đánh giá suy luận streaming hay thời gian thực); mỗi chỉ số được biểu diễn thành chuỗi $10$ ký tự nhị phân và kiểm tra khôi phục chính xác (tốc độ bit báo cáo là tốc độ bit danh định của chỉ số, chưa tính lưu trữ dạng văn bản hay thông tin phụ).
+
+Hình~\ref{fig:demo} trình bày đoạn tham chiếu dài $2{,}0$~s ($32\,000$ mẫu, $100$ khung) lưu trong \texttt{codec\_C32\_v5b.mat}, được mã hóa và giải mã bằng MATLAB tại $0{,}5$~kbps ($1\,000$~bit, SNR $2{,}71$~dB) và $8$~kbps ($16\,000$~bit, SNR $8{,}90$~dB). Khi tăng từ $1$ lên $16$ tầng, dạng sóng giải mã bám sát tín hiệu gốc hơn và các hài tần số thấp hiện rõ dần; tuy nhiên, phổ giải mã mất phần lớn năng lượng trên $\approx 3$~kHz ngay cả ở $8$~kbps, lý giải trực quan cảm giác âm thanh bị nghẹt.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig7_demo.pdf}
+\caption{Kết quả demo bằng MATLAB thuần của \texttt{C32\_v5b} trên đoạn tham chiếu $2{,}0$~s ($32\,000$ mẫu, $100$ khung) trong \texttt{codec\_C32\_v5b.mat}: dạng sóng và phổ của tín hiệu gốc, $0{,}5$~kbps ($2{,}71$~dB) và $8$~kbps ($8{,}90$~dB). Mã: \texttt{paper/code/fig7\_demo.m}.}
+\label{fig:demo}
+\end{figure*}
+
+\subsection{Khảo sát ablation}\label{sec:res-ablation}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig8_ablation.pdf}
+\caption{Khảo sát ablation trên codec MLP thu nhỏ ($3$~epoch): ảnh hưởng của chiều không gian ẩn ($D = 8/16/32$) và ngưỡng thay từ mã chết ($\text{Ngưỡng} = 0/0{,}05/0{,}5$) đến SNR theo số tầng $n_q$. Mã: \texttt{paper/code/fig8\_ablation.m}.}
+\label{fig:ablation}
+\end{figure}
+
+Trên codec MLP thu nhỏ (khung $64$ mẫu, $M = 8$, $K = 256$, chạy $3$ epoch; Hình~\ref{fig:ablation} chỉ biểu diễn SNR, còn các mốc AE và perplexity lấy từ CSV ablation), giảm $D$ từ $16$ xuống $8$ kéo SNR tám tầng giảm từ $11{,}05$ xuống $7{,}74$~dB, còn tăng lên $D = 32$ chỉ đạt $11{,}23$~dB. Tắt hồi sinh mã (ngưỡng $0$) làm perplexity tầng đầu giảm từ $106{,}8$ xuống $28{,}1$, trong khi đặt ngưỡng quá cao ($0{,}5$) làm giảm SNR tám tầng xuống $10{,}53$~dB. Các kết quả này gợi ý tầm quan trọng của việc chọn $D$ và ngưỡng mã chết phù hợp, nhưng mới thu từ một lần chạy và chưa được kiểm chứng trực tiếp trên codec tích chập.
+
+\subsection{Thảo luận hạn chế và khả năng tái lập}\label{sec:res-discuss}
+
+Thực nghiệm bộc lộ ba hạn chế chính: (i) tối ưu sai số dạng sóng chưa bảo đảm chất lượng cảm nhận --- mô hình suy giảm mạnh chi tiết trên $\approx 3$~kHz; trên $3$ câu khảo sát tại $8$~kbps, ViSQOL đạt $2{,}214 \pm 0{,}057$ với \texttt{C32\_v4} và $2{,}152 \pm 0{,}084$ với \texttt{C32\_v5b}, cỡ mẫu nhỏ và chỉ một người nói chưa cho phép kết luận tổng quát, đồng thời chưa có thí nghiệm đối chứng tách riêng tác động của hàm mất mát (bao gồm vai trò của GAN), kiến trúc và dữ liệu; (ii) giữ tốc độ học cố định gây mất ổn định dài hạn như sự cố sụp của \texttt{C32\_v5}, đòi hỏi lịch giảm tốc độ học và lưu checkpoint theo tập kiểm định; (iii) mỗi cấu hình mới chạy một hạt giống, thiếu chuẩn hóa giao thức chung với baseline và chưa tích hợp bộ mã entropy có ngữ cảnh.
+
+Về khả năng tái lập, Hình~\ref{fig:system} được biên dịch bằng \texttt{pdflatex} từ \texttt{paper/figures/fig1\_system.tex}; các Hình~\ref{fig:rvq2d}--\ref{fig:ablation} được sinh tự động bằng lệnh \texttt{run('paper/code/run\_all\_figs.m')} (MATLAB R2025a trở lên), trong đó Hình~\ref{fig:sqnr_bits}--\ref{fig:rate_quality} và Hình~\ref{fig:ablation} đọc trực tiếp các tệp CSV trong \texttt{results/}, Hình~\ref{fig:rvq2d} dùng dữ liệu giả lập với hạt giống cố định, còn Hình~\ref{fig:demo} cần tệp \texttt{src/demo/codec\_C32\_v5b.mat}.
+
+%==============================================================================
+\section{Kết luận}\label{sec:conclusion}
+%==============================================================================
+
+Hệ thống encoder--RVQ--decoder được xây dựng hỗ trợ tốc độ bit danh định $0{,}5$--$8$~kbps trên một mô hình duy nhất, đạt SNR $7{,}67$~dB tại $8$~kbps trên tập đánh giá $200$ câu được báo cáo và chạy suy luận theo đoạn bằng MATLAB thuần. Tuy nhiên, chất lượng cảm nhận còn hạn chế với ViSQOL đạt $2{,}15$ trên $3$ câu kiểm thử và suy giảm rõ năng lượng trên $\approx 3$~kHz. Công việc tiếp theo là mở rộng đánh giá đa người nói, thống nhất giao thức so sánh với các phương pháp cơ sở, áp dụng lịch giảm tốc độ học và khảo sát các thành phần mất mát cảm nhận.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs,refs_extra}
+
+\end{document}
+

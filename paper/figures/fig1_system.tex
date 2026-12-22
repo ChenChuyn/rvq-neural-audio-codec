@@ -1,0 +1,39 @@
+% Hình 1: sơ đồ hệ thống, khổ hai cột IEEE (rộng 7,16 inch, chữ 8 pt).
+% Chuyển thể từ report/figures/src/fig_codec_arch.tex; không dùng CSV.
+% Biên dịch tại thư mục chứa file: pdflatex fig1_system.tex.
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage[T5]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[vietnamese]{babel}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{hustred}{RGB}{200,16,46}
+\begin{document}
+\begin{tikzpicture}[
+  font=\fontsize{8}{10}\selectfont, >=Stealth, node distance=4.4mm,
+  blk/.style={draw=hustred, rounded corners=2pt, minimum height=18mm,
+    align=center, inner sep=2pt, outer sep=0pt},
+  enc/.style={blk, fill=hustred!10},
+  dec/.style={blk, draw=blue!60!black, fill=blue!7},
+  arr/.style={->, line width=0.6pt}]
+  \node[align=center, text width=12mm, inner sep=0pt] (x) {Micro\\$x[n]$\\16 kHz};
+  \node[enc, text width=48mm, right=of x] (enc) {\textbf{Bộ mã hóa (Encoder)}\\CNN stride $2\cdot4\cdot5\cdot8$\\+ LSTM\\50 khung/s, $D=128$};
+  \node[blk, fill=orange!15, text width=35mm, right=of enc] (rvq) {\textbf{RVQ}\\$n_q\leq16$ tầng\\$1024$ từ mã/tầng};
+  \node[blk, fill=gray!8, text width=36mm, right=of rvq] (bits) {\textbf{Dòng bit}\\10 bit/chỉ số\\$n_q\!\times\!0{,}5$ kbps};
+  \node[blk, fill=gray!15, text width=25mm, right=of bits] (channel) {\textbf{Kênh}};
+  \draw[arr] (x) -- (enc);
+  \draw[arr] (enc) -- (rvq);
+  \draw[arr] (rvq) -- (bits);
+  \draw[arr] (bits) -- (channel);
+  \node[dec, text width=36mm, below=10mm of bits] (lookup) {\textbf{Tra sổ mã}\\Cộng dồn $n_q$ từ mã\\$\hat{\boldsymbol z}_t=\sum_{m=1}^{n_q}\boldsymbol e_{m,k_{t,m}}$};
+  \node[dec, text width=48mm, left=10mm of lookup] (dec) {\textbf{Bộ giải mã (Decoder)}\\LSTM + CNN stride $8\cdot5\cdot4\cdot2$\\50 khung/s $\to$ 16 kHz};
+  \node[align=center, text width=16mm, left=5mm of dec] (xh) {Âm thanh\\$\hat{x}[n]$\\16 kHz};
+  \draw[arr] (channel.south) |- (lookup.east);
+  \draw[arr] (lookup) -- (dec);
+  \draw[arr] (dec) -- (xh);
+  % Cộng 4 pt viền standalone vào khung này được đúng bề rộng 7,16 inch.
+  \coordinate (gocKhung) at ([xshift=-0.5mm,yshift=0.7mm]x.west |- enc.north);
+  \pgfresetboundingbox
+  \path[use as bounding box] (gocKhung) rectangle ++({7.16in-4pt},-47.4mm);
+\end{tikzpicture}
+\end{document}

@@ -42,6 +42,8 @@ style = containers.Map( ...
      {'-x', [0.4 0.4 0.4]}});
 style('Codec tích chập C16_v3a') = {'-o', [0.85 0.1 0.45]};   % codec tích chập sau khi sửa huấn luyện (v3)
 style('Codec tích chập C16_v4') = {'-s', [0.55 0.0 0.55]};   % v3a train tiếp tới 30k bước
+style('Codec tích chập C32_v4') = {'-d', [0.2 0.3 0.8]};      % C32 hai giai đoạn, 20k bước
+style('Codec tích chập C32_v5b') = {'-p', [0.0 0.5 0.3]};     % C32_v4 train tiếp trên đủ dữ liệu tới 40k bước
 plotMetric(S, methods, style, 'mean_visqol', 'ViSQOL MOS-LQO (chế độ thoại)', [1 5], figDir, 'eval_visqol_kbps');
 plotMetric(S, methods, style, 'mean_snr', 'SNR (dB)', [], figDir, 'eval_snr_kbps');
 
