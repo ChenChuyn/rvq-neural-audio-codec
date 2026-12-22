@@ -50,7 +50,10 @@ tic; y = codec_decode(M, idxRx, numel(x)); tDec = toc;
 snr = 10*log10(sum(x.^2) / sum((x - y).^2));
 fprintf('\n=== GIẢI MÃ ===\nSNR = %.2f dB | thời gian mã hóa %.2f s, giải mã %.2f s\n', snr, tEnc, tDec);
 audiowrite(fullfile(here, 'goc.wav'), x, fs);
-audiowrite(fullfile(here, 'giai_ma.wav'), max(min(y, 1), -1), fs);
+gain = sqrt(sum(x.^2) / max(sum(y.^2), eps));      % chỉ để nghe: đưa độ lớn (RMS) bằng bản gốc
+yPlay = max(min(gain * y, 1), -1);
+fprintf('Khuếch đại khi phát: x%.1f (%.1f dB)\n', gain, 20*log10(gain));
+audiowrite(fullfile(here, 'giai_ma.wav'), yPlay, fs);
 
 %% 4. Hình
 t = (0:numel(x)-1)/fs;
@@ -66,5 +69,5 @@ drawnow;
 %% 5. Phát lại
 fprintf('\n>>> Phát âm thanh GỐC...\n');      playblocking(audioplayer(x, fs));
 pause(0.5);
-fprintf('>>> Phát âm thanh GIẢI MÃ...\n');    playblocking(audioplayer(max(min(y,1),-1), fs));
+fprintf('>>> Phát âm thanh GIẢI MÃ...\n');    playblocking(audioplayer(yPlay, fs));
 end
